@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Цифровой паспорт КРС</h1>
+  <p class="lead">Вся история животного в одной карточке: происхождение, осеменения, отёлы, лечения и перемещения. У каждой записи указан источник, поэтому её можно проверить по исходному файлу.</p>
+</section>
+
+<h2>Поголовье</h2>
+<div class="grid">
+  {% for key, label in STATUSES.items() %}
+  <a class="card" href="/animals?status={{ key }}"><div class="num">{{ by_status.get(key, 0) }}</div><p>{{ label|capitalize }}</p></a>
+  {% endfor %}
+</div>
+
+<h2>Что в базе</h2>
+<div class="grid">
+  {% for title, n, href in counts %}
+  {% if href %}<a class="card" href="{{ href }}">{% else %}<div class="card">{% endif %}
+    <div class="num">{{ n }}</div><p>{{ title }}</p>
+  {% if href %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>
+
+<h2>Как устроены данные</h2>
+<div class="grid">
+  <div class="card"><h3>🏷️ ИНЖ постоянный</h3><p>Животное определяется по ушной бирке РК (KZT и 9 цифр). Он не меняется всю жизнь.</p></div>
+  <div class="card"><h3>🔁 Инв. № с периодом</h3><p>Номер ошейника отдают новому телёнку, поэтому он хранится с датами действия, а события привязаны к животному.</p></div>
+  <div class="card"><h3>🔎 Источник записи</h3><p>У каждого события есть пометка вроде «Осеменения!R15»: видно, откуда строка пришла.</p></div>
+  <div class="card"><h3>🧾 Ручной разбор</h3><p>Что не удалось разобрать при импорте, попадает в очередь, а не теряется и не угадывается.</p></div>
+</div>
+{% endblock %}

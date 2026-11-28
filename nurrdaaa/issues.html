@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}На ручной разбор · Цифровой паспорт КРС{% endblock %}
+{% block content %}
+<h1>На ручной разбор</h1>
+<p class="lead">Строки, которые не удалось уверенно сопоставить при импорте. Они не потеряны и не угаданы: ждут решения человека.</p>
+<p class="f">
+  <a class="btn" href="/issues?show=open">Нерешённые</a>
+  <a class="btn" href="/issues?show=all">Все</a>
+</p>
+
+{% if rows %}
+<div class="tw"><table>
+  <tr><th>Лист</th><th>Строка</th><th>Важность</th><th>Код</th><th>Сообщение</th><th>Статус</th></tr>
+  {% for i in rows %}
+  <tr>
+    <td>{{ i.sheet }}</td>
+    <td>{{ i.row_no or '—' }}</td>
+    <td><span class="badge {{ i.severity }}">{{ i.severity }}</span></td>
+    <td class="src">{{ i.code }}</td>
+    <td style="white-space:normal;min-width:260px">{{ i.message }}
+      {% if i.raw %}<details><summary>исходная строка</summary><pre>{{ i.raw }}</pre></details>{% endif %}</td>
+    <td>{{ 'решено' if i.resolved else 'ждёт разбора' }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<div class="card"><p>Очередь пуста: всё сопоставлено.</p></div>
+{% endif %}
+{% endblock %}

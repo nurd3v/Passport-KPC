@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ a.inzh }} · Цифровой паспорт КРС{% endblock %}
+{% block content %}
+<p class="muted"><a href="/animals">← Все животные</a></p>
+<h1>{{ a.name or 'Без клички' }} <span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span></h1>
+<p class="lead">ИНЖ <strong>{{ a.inzh }}</strong>{% if current_tag(a) %} · инв. № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
+
+{% if a.needs_review %}<div class="note">Запись помечена на проверку: данные при импорте были неполными.</div>{% endif %}
+{% if a.note %}<div class="note">{{ a.note }}</div>{% endif %}
+
+<div class="two">
+  <div class="card"><h3>Основное</h3><dl>
+    <dt>Пол</dt><dd>{{ SEX.get(a.sex, a.sex) }}</dd>
+    <dt>Порода</dt><dd>{{ a.breed or '—' }}</dd>
+    <dt>Рождение</dt><dd>{{ a.birth_date|fdate }}</dd>
+    <dt>Группа</dt><dd>{{ a.group.name if a.group else '—' }}</dd>
+  </dl></div>
+  <div class="card"><h3>Происхождение</h3><dl>
+    <dt>Тип</dt><dd>{{ ORIGIN.get(a.origin_type, a.origin_type) }}</dd>
+    {% if a.origin_country %}<dt>Страна</dt><dd>{{ a.origin_country }}{% if a.origin_country_no %} ({{ a.origin_country_no }}){% endif %}</dd>{% endif %}
+    {% if a.arrival_date %}<dt>Прибытие</dt><dd>{{ a.arrival_date|fdate }}</dd>{% endif %}
+    <dt>Мать</dt><dd>{% if a.dam %}<a href="/animals/{{ a.dam.id }}">{{ a.dam.name or a.dam.inzh }}</a>{% else %}—{% endif %}</dd>
+    <dt>Отец</dt><dd>{{ (a.sire.name ~ ' (' ~ a.sire.code ~ ')') if a.sire else '—' }}</dd>
+  </dl></div>
+</div>
+
+<h2>Инвентарные номера</h2>
+<div class="tw"><table>
+  <tr><th>Инв. №</th><th>С</th><th>По</th></tr>
+  {% for t in a.tags %}
+  <tr><td>{{ t.inv_no }}</td><td>{{ t.valid_from|fdate if t.valid_from else 'с начала' }}</td><td>{{ t.valid_to|fdate if t.valid_to else 'по сей день' }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">Номеров нет</td></tr>{% endfor %}
+</table></div>
+
+<h2>История событий</h2>
+{% if events %}
+<ul class="tl">
+  {% for e in events %}
+  <li class="{{ e.tone }}"><strong>{{ e.kind }}</strong> · {{ e.date|fdate }}<br>{{ e.text }}
+    {% if e.src %}<br><span class="src">источник: {{ e.src }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">Событий пока нет.</p>{% endif %}
+
+{% if milk %}
+<h2>Контрольные дойки (последние 12)</h2>
+<div class="tw"><table>
+  <tr><th>Дата</th><th>Молоко, кг</th><th>Жир, %</th><th>Белок, %</th><th>СКК, тыс/мл</th><th>Дни в доении</th></tr>
+  {% for m in milk %}
+  <tr><td>{{ m.date|fdate }}</td><td>{{ m.milk_kg if m.milk_kg is not none else '—' }}</td><td>{{ m.fat_pct if m.fat_pct is not none else '—' }}</td><td>{{ m.protein_pct if m.protein_pct is not none else '—' }}</td><td>{{ m.scc if m.scc is not none else '—' }}</td><td>{{ m.dim if m.dim is not none else '—' }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
+{% if calves %}
+<h2>Потомство</h2>
+<div class="grid">
+  {% for c in calves %}
+  <a class="card" href="/animals/{{ c.id }}"><strong>{{ c.name or c.inzh }}</strong><p>{{ SEX.get(c.sex, c.sex) }} · {{ c.birth_date|fdate }}</p></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

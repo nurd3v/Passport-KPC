@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Животные · Цифровой паспорт КРС{% endblock %}
+{% block content %}
+<h1>Животные</h1>
+<form class="f" action="/animals">
+  <input name="q" value="{{ q }}" placeholder="ИНЖ, кличка или инв. №" aria-label="Поиск">
+  <select name="status" aria-label="Статус">
+    <option value="">Все статусы</option>
+    {% for key, label in STATUSES.items() %}
+    <option value="{{ key }}" {{ 'selected' if key == status }}>{{ label|capitalize }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit">Найти</button>
+</form>
+
+{% if rows %}
+<div class="tw"><table>
+  <tr><th>ИНЖ</th><th>Инв. №</th><th>Кличка</th><th>Порода</th><th>Рождение</th><th>Группа</th><th>Статус</th></tr>
+  {% for a in rows %}
+  <tr>
+    <td><a href="/animals/{{ a.id }}">{{ a.inzh }}</a></td>
+    <td>{{ current_tag(a) or '—' }}</td>
+    <td>{{ a.name or '—' }}</td>
+    <td>{{ a.breed or '—' }}</td>
+    <td>{{ a.birth_date|fdate }}</td>
+    <td>{{ a.group.name if a.group else '—' }}</td>
+    <td><span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span></td>
+  </tr>
+  {% endfor %}
+</table></div>
+<p class="muted">Показано: {{ rows|length }} (не больше 200).</p>
+{% else %}
+<div class="card"><p>Ничего не найдено. Проверьте номер или уберите фильтр.</p></div>
+{% endif %}
+{% endblock %}

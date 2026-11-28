@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Цифровой паспорт КРС{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="logo" href="/">🐄 Цифровой паспорт КРС</a>
+  <nav>
+    <a href="/" class="{{ 'on' if active == 'home' }}">Главная</a>
+    <a href="/animals" class="{{ 'on' if active == 'animals' }}">Животные</a>
+    <a href="/issues" class="{{ 'on' if active == 'issues' }}">На разбор</a>
+  </nav>
+  <form class="qs" action="/animals"><input name="q" placeholder="ИНЖ, кличка или инв. №" aria-label="Поиск"></form>
+  <button class="tbtn" id="tt" type="button">◐ Тема</button>
+</div></header>
+<main><div class="wrap">{% block content %}{% endblock %}</div></main>
+<script>
+document.getElementById("tt").onclick=function(){var r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches),n=d?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+</script>
+</body>
+</html>
