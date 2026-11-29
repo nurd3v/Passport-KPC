@@ -99,25 +99,36 @@ def index(request: Request, session: Session = Depends(get_session)):
         "active": "home", "counts": counts, "by_status": by_status})
 
 
+PER_PAGE = 50
+
+
 @app.get("/animals", response_class=HTMLResponse)
-def animals(request: Request, q: str = "", status: str = "",
+def animals(request: Request, q: str = "", status: str = "", page: int = 1,
             session: Session = Depends(get_session)):
     q = q.strip()
-    stmt = (select(models.Animal)
-            .options(selectinload(models.Animal.tags), selectinload(models.Animal.group))
-            .order_by(models.Animal.id))
+    page = max(page, 1)
+    stmt = select(models.Animal)
     if q:
-        cond = [models.Animal.inzh.ilike(f"%{q}%"), models.Animal.name.ilike(f"%{q}%")]
-        if q.isdigit():  # инв. № ищем по ВСЕМ периодам: номер мог принадлежать другой корове
-            cond.append(models.Animal.id.in_(
-                select(models.TagAssignment.animal_id)
-                .where(models.TagAssignment.inv_no == int(q))))
+        if q.isdigit() and len(q) <= 5:
+            # короткое число - инв. №. Ищем по ВСЕМ периодам: номер мог носить другое животное
+            cond = [models.Animal.id.in_(
+                select(models.TagAssignment.animal_id).where(models.TagAssignment.inv_no == int(q)))]
+        else:
+            # SQLite не умеет регистронезависимый поиск по кириллице, поэтому ищем в name_lc
+            cond = [models.Animal.name_lc.like(f"%{q.lower()}%"),
+                    models.Animal.inzh.like(f"%{q.upper().replace(' ', '')}%")]
         stmt = stmt.where(or_(*cond))
     if status in models.STATUSES:
         stmt = stmt.where(models.Animal.status == status)
-    rows = session.scalars(stmt.limit(200)).all()
+    total = session.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = session.scalars(
+        stmt.options(selectinload(models.Animal.tags), selectinload(models.Animal.group))
+        .order_by(models.Animal.status != "in_herd", models.Animal.id)
+        .limit(PER_PAGE).offset((page - 1) * PER_PAGE)).all()
+    pages = max((total + PER_PAGE - 1) // PER_PAGE, 1)
     return templates.TemplateResponse(request, "animals.html", {
-        "active": "animals", "rows": rows, "q": q, "status": status})
+        "active": "animals", "rows": rows, "q": q, "status": status,
+        "total": total, "page": page, "pages": pages})
 
 
 @app.get("/animals/{animal_id}", response_class=HTMLResponse)

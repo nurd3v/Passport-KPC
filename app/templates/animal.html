@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{{ a.inzh }} · Цифровой паспорт КРС{% endblock %}
+{% block title %}{{ a.inzh or a.name or 'Без ИНЖ' }} · Цифровой паспорт КРС{% endblock %}
 {% block content %}
 <p class="muted"><a href="/animals">← Все животные</a></p>
 <h1>{{ a.name or 'Без клички' }} <span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span></h1>
-<p class="lead">ИНЖ <strong>{{ a.inzh }}</strong>{% if current_tag(a) %} · инв. № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
+<p class="lead">ИНЖ <strong>{{ a.inzh or 'не указан' }}</strong>{% if current_tag(a) %} · инв. № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
 
 {% if a.needs_review %}<div class="note">Запись помечена на проверку: данные при импорте были неполными.</div>{% endif %}
 {% if a.note %}<div class="note">{{ a.note }}</div>{% endif %}
@@ -19,7 +19,7 @@
     <dt>Тип</dt><dd>{{ ORIGIN.get(a.origin_type, a.origin_type) }}</dd>
     {% if a.origin_country %}<dt>Страна</dt><dd>{{ a.origin_country }}{% if a.origin_country_no %} ({{ a.origin_country_no }}){% endif %}</dd>{% endif %}
     {% if a.arrival_date %}<dt>Прибытие</dt><dd>{{ a.arrival_date|fdate }}</dd>{% endif %}
-    <dt>Мать</dt><dd>{% if a.dam %}<a href="/animals/{{ a.dam.id }}">{{ a.dam.name or a.dam.inzh }}</a>{% else %}—{% endif %}</dd>
+    <dt>Мать</dt><dd>{% if a.dam %}<a href="/animals/{{ a.dam.id }}">{{ a.dam.name or a.dam.inzh or ('№ ' ~ current_tag(a.dam)) }}</a>{% else %}—{% endif %}</dd>
     <dt>Отец</dt><dd>{{ (a.sire.name ~ ' (' ~ a.sire.code ~ ')') if a.sire else '—' }}</dd>
   </dl></div>
 </div>
@@ -56,7 +56,7 @@
 <h2>Потомство</h2>
 <div class="grid">
   {% for c in calves %}
-  <a class="card" href="/animals/{{ c.id }}"><strong>{{ c.name or c.inzh }}</strong><p>{{ SEX.get(c.sex, c.sex) }} · {{ c.birth_date|fdate }}</p></a>
+  <a class="card" href="/animals/{{ c.id }}"><strong>{{ c.name or c.inzh or ('инв. № ' ~ current_tag(c)) }}</strong><p>{{ SEX.get(c.sex, c.sex) }} · {{ c.birth_date|fdate }}</p></a>
   {% endfor %}
 </div>
 {% endif %}

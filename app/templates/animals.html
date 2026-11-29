@@ -18,7 +18,7 @@
   <tr><th>ИНЖ</th><th>Инв. №</th><th>Кличка</th><th>Порода</th><th>Рождение</th><th>Группа</th><th>Статус</th></tr>
   {% for a in rows %}
   <tr>
-    <td><a href="/animals/{{ a.id }}">{{ a.inzh }}</a></td>
+    <td><a href="/animals/{{ a.id }}">{{ a.inzh or "нет ИНЖ" }}</a></td>
     <td>{{ current_tag(a) or '—' }}</td>
     <td>{{ a.name or '—' }}</td>
     <td>{{ a.breed or '—' }}</td>
@@ -28,7 +28,14 @@
   </tr>
   {% endfor %}
 </table></div>
-<p class="muted">Показано: {{ rows|length }} (не больше 200).</p>
+<p class="muted">Найдено: {{ total }}. Страница {{ page }} из {{ pages }}.</p>
+{% if pages > 1 %}
+<p class="f">
+  {% set qs = {'q': q, 'status': status}|urlencode %}
+  {% if page > 1 %}<a class="btn" href="?{{ qs }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+  {% if page < pages %}<a class="btn" href="?{{ qs }}&page={{ page + 1 }}">Вперёд →</a>{% endif %}
+</p>
+{% endif %}
 {% else %}
 <div class="card"><p>Ничего не найдено. Проверьте номер или уберите фильтр.</p></div>
 {% endif %}

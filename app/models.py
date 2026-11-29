@@ -33,6 +33,7 @@ STATUSES = {
     "left": "выбыло",
     "culled": "выбраковано",
     "died": "пало",
+    "unknown": "не определён",
 }
 
 
@@ -59,8 +60,11 @@ class Bull(Base):
 class Animal(Base):
     __tablename__ = "animals"
     id: Mapped[int] = mapped_column(primary_key=True)
-    inzh: Mapped[str] = mapped_column(String(20), unique=True)  # KZT + 9 цифр
+    # KZT + 9 цифр. NULL допустим: у части животных ИНЖ в исходных данных нет
+    # или он продублирован (такие записи попадают в очередь на разбор).
+    inzh: Mapped[str | None] = mapped_column(String(20), unique=True)
     name: Mapped[str | None] = mapped_column(String(60))
+    name_lc: Mapped[str | None] = mapped_column(String(60), index=True)  # для поиска
     sex: Mapped[str] = mapped_column(String(1))  # F / M
     breed: Mapped[str | None] = mapped_column(String(40))
     birth_date: Mapped[date | None] = mapped_column(Date)
