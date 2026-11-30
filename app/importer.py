@@ -18,11 +18,13 @@ from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import models as m
 from .config import BASE_DIR
 from .db import Base, SessionLocal, engine
+from .services import MANUAL_SRC
 from .normalize import (GROUPS, BullMatcher, clean_str, is_blank, norm_breed, norm_diagnosis,
                         norm_group, norm_inzh, norm_sex, norm_status, norm_vet_result,
                         parse_date, parse_float, parse_int, parse_origin)
@@ -31,7 +33,8 @@ REPORT_PATH = BASE_DIR / "import_report.json"
 
 
 class Importer:
-    def __init__(self, session: Session, path: str | Path):
+    def __init__(self, session: Session, path: str | Path, force: bool = False):
+        self.force = force
         self.s = session
         self.path = Path(path)
         self.sheets: dict[str, pd.DataFrame] = {}
@@ -79,6 +82,12 @@ class Importer:
     # ---- запуск -----------------------------------------------------------
     def run(self) -> dict:
         self.sheets = pd.read_excel(self.path, sheet_name=None, dtype=object)
+        manual = self.s.scalar(select(func.count(func.distinct(m.Movement.animal_id)))
+                               .where(m.Movement.src == MANUAL_SRC))
+        if manual and not self.force:
+            raise RuntimeError(
+                f"В базе есть животные, добавленные вручную ({manual} шт.). Повторный импорт пересоздаёт все данные "
+                f"и удалит их. Если это нужно, запустите с ключом --force")
         self.reset()
         self.load_reference()
         self.load_registry()
@@ -517,14 +526,18 @@ class _Tag:
         self.inv_no = inv_no
 
 
-def import_file(path) -> dict:
+def import_file(path, force: bool = False) -> dict:
     Base.metadata.create_all(engine)
     with SessionLocal() as session:
-        return Importer(session, path).run()
+        return Importer(session, path, force).run()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.exit("Использование: python -m app.importer data/файл.xlsx")
-    rep = import_file(sys.argv[1])
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args:
+        sys.exit("Использование: python -m app.importer data/файл.xlsx [--force]")
+    try:
+        rep = import_file(args[0], force="--force" in sys.argv)
+    except RuntimeError as exc:
+        sys.exit(str(exc))
     print(json.dumps(rep, ensure_ascii=False, indent=1))

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Животные · Цифровой паспорт КРС{% endblock %}
 {% block content %}
-<h1>Животные</h1>
+<div class="ttl"><h1>Животные</h1><a class="btn" href="/animals/new">+ Добавить животное</a></div>
 <form class="f" action="/animals">
   <input name="q" value="{{ q }}" placeholder="ИНЖ, кличка или инв. №" aria-label="Поиск">
   <select name="status" aria-label="Статус">

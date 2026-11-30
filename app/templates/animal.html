@@ -5,6 +5,7 @@
 <h1>{{ a.name or 'Без клички' }} <span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span></h1>
 <p class="lead">ИНЖ <strong>{{ a.inzh or 'не указан' }}</strong>{% if current_tag(a) %} · инв. № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
 
+{% if request.query_params.get("created") %}<div class="note ok">Животное добавлено в базу. Его история начата.</div>{% endif %}
 {% if a.needs_review %}<div class="note">Запись помечена на проверку: данные при импорте были неполными.</div>{% endif %}
 {% if a.note %}<div class="note">{{ a.note }}</div>{% endif %}
 

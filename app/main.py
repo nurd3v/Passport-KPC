@@ -1,14 +1,15 @@
 """Точка входа приложения."""
+from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import models
+from . import models, services
 from .db import Base, engine, get_session
 
 APP_DIR = Path(__file__).parent
@@ -129,6 +130,35 @@ def animals(request: Request, q: str = "", status: str = "", page: int = 1,
     return templates.TemplateResponse(request, "animals.html", {
         "active": "animals", "rows": rows, "q": q, "status": status,
         "total": total, "page": page, "pages": pages})
+
+
+def _new_form_ctx(session: Session, values: dict | None = None, errors: dict | None = None,
+                  existing_id: int | None = None) -> dict:
+    """Всё, что нужно шаблону формы: справочники и введённые значения."""
+    return {
+        "active": "animals", "values": values or {"origin_type": "own"}, "errors": errors or {},
+        "today": date.today().isoformat(),
+        "existing_id": existing_id, "breeds": services.BREEDS, "origins": services.ORIGINS,
+        "groups": session.scalars(select(models.Group).order_by(models.Group.sort_order)).all(),
+        "bulls": session.scalars(select(models.Bull).order_by(models.Bull.name)).all(),
+    }
+
+
+# ВАЖНО: этот маршрут должен идти раньше /animals/{animal_id}, иначе "new" воспримется как номер
+@app.get("/animals/new", response_class=HTMLResponse)
+def animal_new(request: Request, session: Session = Depends(get_session)):
+    return templates.TemplateResponse(request, "animal_new.html", _new_form_ctx(session))
+
+
+@app.post("/animals/new", response_class=HTMLResponse)
+async def animal_create(request: Request, session: Session = Depends(get_session)):
+    values = {k: str(v) for k, v in (await request.form()).items()}
+    try:
+        a = services.create_animal(session, values)
+    except services.ValidationError as e:
+        return templates.TemplateResponse(
+            request, "animal_new.html", _new_form_ctx(session, values, e.errors, e.existing_id), status_code=422)
+    return RedirectResponse(f"/animals/{a.id}?created=1", status_code=303)
 
 
 @app.get("/animals/{animal_id}", response_class=HTMLResponse)

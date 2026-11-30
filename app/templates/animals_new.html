@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Новое животное · Цифровой паспорт КРС{% endblock %}
+{% macro field(name, label, hint='', req=False, cls='') %}
+<div class="fld {{ cls }} {{ 'bad' if errors.get(name) }}">
+  <label for="{{ name }}">{{ label }}{% if req %}<span class="req">*</span>{% endif %}</label>
+  {{ caller() }}
+  {% if errors.get(name) %}<small class="err">{{ errors[name] }}</small>{% elif hint %}<small class="hint">{{ hint }}</small>{% endif %}
+</div>
+{% endmacro %}
+{% block content %}
+<link rel="stylesheet" href="/static/form.css">
+<p class="muted"><a href="/animals">← Все животные</a></p>
+<h1>Новое животное</h1>
+<p class="lead">Заполните данные, и животное появится в списке с собственным паспортом. Поля, отмеченные <span class="req">*</span>, обязательны.</p>
+
+{% if errors %}
+<div class="note bad">
+  <strong>Проверьте форму:</strong>
+  <ul>{% for msg in errors.values() %}<li>{{ msg }}</li>{% endfor %}</ul>
+  {% if existing_id %}<p style="margin:8px 0 0"><a href="/animals/{{ existing_id }}">Открыть паспорт этого животного</a></p>{% endif %}
+</div>
+{% endif %}
+
+<form class="formcard" method="post" action="/animals/new" novalidate>
+  <fieldset>
+    <legend>Идентификация</legend>
+    <div class="fgrid">
+      {% call field('inzh', 'ИНЖ', 'Номер ушной бирки: KZT и 9 цифр', True) %}
+      <input id="inzh" name="inzh" value="{{ values.get('inzh', '') }}" placeholder="KZT123456789" autocomplete="off" required>
+      {% endcall %}
+      {% call field('inv_no', 'Инвентарный номер', 'Номер на ошейнике. Можно взять номер выбывшего животного', True) %}
+      <input id="inv_no" name="inv_no" inputmode="numeric" value="{{ values.get('inv_no', '') }}" placeholder="например, 3521" autocomplete="off" required>
+      {% endcall %}
+      {% call field('name', 'Кличка', 'Необязательно') %}
+      <input id="name" name="name" value="{{ values.get('name', '') }}" autocomplete="off">
+      {% endcall %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Животное</legend>
+    <div class="fgrid">
+      {% call field('sex', 'Пол', req=True) %}
+      <select id="sex" name="sex" required>
+        <option value="">Выберите</option>
+        <option value="F" {{ 'selected' if values.get('sex') == 'F' }}>Самка</option>
+        <option value="M" {{ 'selected' if values.get('sex') == 'M' }}>Самец</option>
+      </select>
+      {% endcall %}
+      {% call field('birth_date', 'Дата рождения', req=True) %}
+      <input id="birth_date" name="birth_date" type="date" max="{{ today }}" value="{{ values.get('birth_date', '') }}" required>
+      {% endcall %}
+      {% call field('breed', 'Порода') %}
+      <select id="breed" name="breed">
+        <option value="">Не указана</option>
+        {% for b in breeds %}<option value="{{ b }}" {{ 'selected' if values.get('breed') == b }}>{{ b }}</option>{% endfor %}
+      </select>
+      {% endcall %}
+      {% call field('group_id', 'Группа', req=True) %}
+      <select id="group_id" name="group_id" required>
+        <option value="">Выберите</option>
+        {% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if values.get('group_id') == g.id|string }}>{{ g.name }}</option>{% endfor %}
+      </select>
+      {% endcall %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Происхождение</legend>
+    <div class="fgrid">
+      {% call field('origin_type', 'Откуда животное', req=True) %}
+      <select id="origin_type" name="origin_type">
+        {% for key, label in origins.items() %}<option value="{{ key }}" {{ 'selected' if values.get('origin_type', 'own') == key }}>{{ label }}</option>{% endfor %}
+      </select>
+      {% endcall %}
+      {% call field('dam', 'Мать', 'Инв. № или ИНЖ матери. Номер ищется на дату рождения') %}
+      <input id="dam" name="dam" value="{{ values.get('dam', '') }}" autocomplete="off">
+      {% endcall %}
+      {% call field('sire_id', 'Отец (бык)') %}
+      <select id="sire_id" name="sire_id">
+        <option value="">Не указан</option>
+        {% for b in bulls %}<option value="{{ b.id }}" {{ 'selected' if values.get('sire_id') == b.id|string }}>{{ b.name }} ({{ b.code }})</option>{% endfor %}
+      </select>
+      {% endcall %}
+      {% call field('origin_country', 'Страна происхождения', req=True, cls='ext') %}
+      <input id="origin_country" name="origin_country" value="{{ values.get('origin_country', '') }}" placeholder="например, Германия">
+      {% endcall %}
+      {% call field('origin_country_no', 'Номер страны происхождения', 'Необязательно', cls='ext') %}
+      <input id="origin_country_no" name="origin_country_no" value="{{ values.get('origin_country_no', '') }}" autocomplete="off">
+      {% endcall %}
+      {% call field('arrival_date', 'Дата поступления в хозяйство', req=True, cls='ext') %}
+      <input id="arrival_date" name="arrival_date" type="date" max="{{ today }}" value="{{ values.get('arrival_date', '') }}">
+      {% endcall %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Примечание</legend>
+    <div class="fgrid"><div class="fld wide">
+      <textarea id="note" name="note" aria-label="Примечание">{{ values.get('note', '') }}</textarea>
+    </div></div>
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn" type="submit">Сохранить животное</button>
+    <a class="btn ghost" href="/animals">Отмена</a>
+  </div>
+</form>
+
+<script>
+// Поля «страна», «номер страны» и «дата поступления» нужны только для импорта и покупки
+(function () {
+  var sel = document.getElementById("origin_type");
+  function sync() {
+    var ext = sel.value !== "own";
+    document.querySelectorAll(".ext").forEach(function (el) { el.hidden = !ext; });
+  }
+  sel.addEventListener("change", sync); sync();
+})();
+</script>
+{% endblock %}
