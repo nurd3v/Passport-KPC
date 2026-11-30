@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Compas{% endblock %}
+{% block content %}
+<div class="ttl"><div><p class="eyebrow">РЕЕСТР ЗАПИСЕЙ</p><h1>{{ title }}</h1><p class="lead">Всего записей: {{ total }}</p></div><a class="btn ghost" href="/">На главную</a></div>
+{% if items %}
+<div class="tw records-table"><table><thead><tr><th>Дата</th><th>Животное</th><th>Данные записи</th></tr></thead><tbody>
+{% for item in items %}<tr><td>{{ item.record.date|fdate }}</td><td><a href="/animals/{{ item.animal.id }}">{{ item.animal.name or item.animal.inzh or ('Животное #' ~ item.animal.id) }}</a><small class="record-inzh">ИНЖ: {{ item.animal.inzh or '—' }}</small></td><td>{% for label, value in item.details %}<span class="record-detail"><strong>{{ label }}:</strong> {{ value }}</span>{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if pages > 1 %}<nav class="pagination" aria-label="Страницы списка">{% if page > 1 %}<a class="btn ghost" href="?page={{ page - 1 }}">← Назад</a>{% endif %}<span>Страница {{ page }} из {{ pages }}</span>{% if page < pages %}<a class="btn ghost" href="?page={{ page + 1 }}">Дальше →</a>{% endif %}</nav>{% endif %}
+{% else %}<div class="card"><p class="muted">В этом разделе пока нет записей.</p></div>{% endif %}
+{% endblock %}

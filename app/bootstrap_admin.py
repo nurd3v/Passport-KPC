@@ -6,7 +6,7 @@ import hashlib
 
 from sqlalchemy import select
 
-from .db import Base, SessionLocal, engine, ensure_animal_schema
+from .db import Base, SessionLocal, engine, upgrade_schema
 from .models import User
 
 
@@ -25,7 +25,7 @@ def main():
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
     encoded = f"pbkdf2_sha256${salt.hex()}${digest.hex()}"
     Base.metadata.create_all(engine)
-    ensure_animal_schema()
+    upgrade_schema()
     with SessionLocal() as session:
         user = session.scalar(select(User).where(User.login == login))
         if user is None:

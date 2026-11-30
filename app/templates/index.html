@@ -1,42 +1,34 @@
 {% extends "base.html" %}
+{% block title %}Обзор стада · Compas{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Цифровой паспорт КРС</h1>
-  <p class="lead">Вся история животного в одной карточке: происхождение, осеменения, отёлы, лечения и перемещения. У каждой записи указан источник, поэтому её можно проверить по исходному файлу.</p>
+<div class="page-heading"><div><p class="eyebrow">ХОЗЯЙСТВО</p><h1>Обзор стада</h1><p class="lead">Текущее поголовье, распределение по группам и записи, которые требуют внимания.</p></div><a class="btn ghost" href="/animals">Открыть реестр</a></div>
+
+<section class="metric-strip" aria-label="Сводка по поголовью">
+  <a href="/animals?status=in_herd" class="metric-item metric-primary"><span>В стаде</span><strong>{{ by_status.get('in_herd', 0) }}</strong></a>
+  <a href="/animals?status=sold" class="metric-item"><span>Продано</span><strong>{{ by_status.get('sold', 0) }}</strong></a>
+  <a href="/animals?status=left" class="metric-item"><span>Выбыло</span><strong>{{ by_status.get('left', 0) }}</strong></a>
+  <a href="/animals?status=culled" class="metric-item"><span>Выбраковано</span><strong>{{ by_status.get('culled', 0) }}</strong></a>
+  <a href="/animals?status=died" class="metric-item"><span>Пало</span><strong>{{ by_status.get('died', 0) }}</strong></a>
+  <a href="/animals?status=unknown" class="metric-item"><span>Статус не определён</span><strong>{{ by_status.get('unknown', 0) }}</strong></a>
 </section>
 
-<h2>Поголовье</h2>
-<div class="grid">
-  {% for key, label in STATUSES.items() %}
-  <a class="card" href="/animals?status={{ key }}"><div class="num">{{ by_status.get(key, 0) }}</div><p>{{ label|capitalize }}</p></a>
-  {% endfor %}
-</div>
-
-<section class="herd-overview">
-  <div class="herd-overview-head"><div><h2>Состояние стада по группам</h2><p class="muted">Текущее количество животных в каждой производственной группе.</p><small class="muted">Проверка отмечает записи из очереди разбора, животных в стаде без группы или действующего инвентарного номера, а также коров старше двух лет без данных об отёлах или контрольных дойках.</small></div><a class="btn ghost" href="/animals?incomplete=1">История требует проверки · {{ incomplete_count }}</a></div>
-  <div class="tw"><table>
-    <tr><th>Группа</th>{% for key, label in status_columns %}<th>{{ label|capitalize }}</th>{% endfor %}<th>Всего</th></tr>
-    {% for gid, amounts in group_counts.items() %}
+<section class="dashboard-section">
+  <div class="section-heading"><div><p class="eyebrow">ПОГОЛОВЬЕ</p><h2>Распределение по группам</h2></div><a href="/animals">Весь реестр →</a></div>
+  <div class="tw"><table class="data-table">
+    <thead><tr><th>Группа</th>{% for key, label in status_columns %}<th>{{ label|capitalize }}</th>{% endfor %}<th>Всего</th></tr></thead>
+    <tbody>{% for gid, amounts in group_counts.items() %}
     {% set row = namespace(total=0) %}{% for key, label in status_columns %}{% set row.total = row.total + amounts.get(key, 0) %}{% endfor %}
-    {% if row.total or gid is none %}<tr><td>{{ group_names.get(gid, 'Без группы') if gid is not none else 'Без группы' }}</td>{% for key, label in status_columns %}<td>{{ amounts.get(key, 0) }}</td>{% endfor %}<td><strong>{{ row.total }}</strong></td></tr>{% endif %}
-    {% endfor %}
+    {% if row.total or gid is none %}<tr><th>{{ group_names.get(gid, 'Без группы') if gid is not none else 'Без группы' }}</th>{% for key, label in status_columns %}<td>{{ amounts.get(key, 0) }}</td>{% endfor %}<td><strong>{{ row.total }}</strong></td></tr>{% endif %}
+    {% endfor %}</tbody>
   </table></div>
 </section>
 
-<h2>Что в базе</h2>
-<div class="grid">
-  {% for title, n, href in counts %}
-  {% if href %}<a class="card" href="{{ href }}">{% else %}<div class="card">{% endif %}
-    <div class="num">{{ n }}</div><p>{{ title }}</p>
-  {% if href %}</a>{% else %}</div>{% endif %}
-  {% endfor %}
-</div>
+<section class="review-summary"><div><p class="eyebrow">КАЧЕСТВО ДАННЫХ</p><strong>{{ incomplete_count }} записей требуют проверки</strong><p>Сюда попадают отметки разбора импорта, пропущенные группа или действующий инвентарный номер, а также взрослые коровы без истории отёлов или контрольных доек.</p></div><a class="btn ghost" href="/animals?incomplete=1">Посмотреть список</a></section>
 
-<h2>Как устроены данные</h2>
-<div class="grid">
-  <div class="card"><h3>🏷️ ИНЖ постоянный</h3><p>Животное определяется по ушной бирке РК (KZT и 9 цифр). Он не меняется всю жизнь.</p></div>
-  <div class="card"><h3>🔁 Инв. № с периодом</h3><p>Номер ошейника отдают новому телёнку, поэтому он хранится с датами действия, а события привязаны к животному.</p></div>
-  <div class="card"><h3>🔎 Источник записи</h3><p>У каждого события есть пометка вроде «Осеменения!R15»: видно, откуда строка пришла.</p></div>
-  <div class="card"><h3>🧾 Ручной разбор</h3><p>Что не удалось разобрать при импорте, попадает в очередь, а не теряется и не угадывается.</p></div>
-</div>
+<section class="dashboard-section">
+  <div class="section-heading"><div><p class="eyebrow">ДАННЫЕ</p><h2>Записи в системе</h2></div></div>
+  <div class="tw"><table class="data-table inventory-table"><thead><tr><th>Раздел</th><th>Количество</th><th></th></tr></thead><tbody>
+    {% for title, n, href in counts %}<tr><th>{{ title }}</th><td>{{ n }}</td><td>{% if href %}<a href="{{ href }}">Открыть →</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 {% endblock %}

@@ -18,12 +18,13 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 from pydantic import BaseModel, Field
 import pandas as pd
 
 from . import models, services
-from .db import Base, engine, get_session, SessionLocal, ensure_animal_schema
+from .db import Base, engine, get_session, SessionLocal, upgrade_schema
 from . import config
 
 APP_DIR = Path(__file__).parent
@@ -155,7 +156,7 @@ def assistant_reply(body: AssistantQuestion, request: Request, session: Session 
 
 # Создаём таблицы при старте (для хакатона достаточно, миграции - потом).
 Base.metadata.create_all(engine)
-ensure_animal_schema()
+upgrade_schema()
 
 
 def _hash_password(password: str, salt: bytes | None = None) -> str:
@@ -480,6 +481,8 @@ def index(request: Request, session: Session = Depends(get_session)):
                 animal_fk = models.Calving.dam_id if model is models.Calving else model.animal_id
                 count_stmt = count_stmt.join(models.Animal, animal_fk == models.Animal.id).where(
                     models.Animal.owner_id == user["id"])
+        if event_type:
+            href = f"/records/{event_type}"
         counts.append((title, session.scalar(count_stmt) or 0, href))
     status_stmt = select(models.Animal.status, func.count()).group_by(models.Animal.status)
     if not has_full_herd:
@@ -504,6 +507,69 @@ def index(request: Request, session: Session = Depends(get_session)):
         "active": "home", "counts": counts, "by_status": by_status,
         "group_names": group_names, "group_counts": group_counts,
         "status_columns": list(models.STATUSES.items()), "incomplete_count": incomplete})
+
+
+_RECORD_DETAILS = {
+    "insemination": (models.Insemination, "animal_id", "Осеменения"),
+    "calving": (models.Calving, "dam_id", "Отёлы"),
+    "milk": (models.MilkTest, "animal_id", "Контрольные дойки"),
+    "treatment": (models.Treatment, "animal_id", "Лечения"),
+    "vet": (models.VetMeasure, "animal_id", "Ветмероприятия"),
+    "movement": (models.Movement, "animal_id", "Перемещения"),
+    "disposal": (models.Disposal, "animal_id", "Выбытия"),
+}
+_RECORD_LABELS = {
+    "insemination": ["Бык", "Техник", "Результат УЗИ"],
+    "calving": ["Лактация", "Пол телёнка", "Вес телёнка, кг", "Примечание"],
+    "milk": ["Удой, кг", "Жир, %", "Белок, %", "Соматические клетки"],
+    "treatment": ["Диагноз", "Препарат", "Доза", "Ветеринар"],
+    "vet": ["Мероприятие", "Препарат или метод", "Результат"],
+    "movement": ["Из группы", "В группу", "Причина"],
+    "disposal": ["Вид выбытия", "Причина", "Живой вес, кг", "Номер акта"],
+}
+
+
+@app.get("/records/{kind}", response_class=HTMLResponse)
+def records_list(request: Request, kind: str, page: int = 1, session: Session = Depends(get_session)):
+    entry = _RECORD_DETAILS.get(kind)
+    if not entry:
+        raise HTTPException(404, "Раздел записей не найден")
+    if kind not in _visible_event_types(request):
+        raise HTTPException(403, "Нет доступа к этому разделу")
+    model, animal_field, title = entry
+    page = max(page, 1)
+    animal_fk = getattr(model, animal_field)
+    stmt = select(model, models.Animal).join(models.Animal, animal_fk == models.Animal.id)
+    if not _has_full_herd_access(request):
+        stmt = stmt.where(models.Animal.owner_id == request.state.user["id"])
+    total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    page_size = 50
+    rows = session.execute(stmt.order_by(model.date.desc(), model.id.desc())
+                           .limit(page_size).offset((page - 1) * page_size)).all()
+    items = []
+    for record, animal in rows:
+        if kind == "insemination":
+            values = [record.bull.name if record.bull else None, record.technician, record.ultrasound_result]
+        elif kind == "calving":
+            values = [record.lactation_no, record.calf_sex, record.calf_weight_kg, record.note]
+        elif kind == "milk":
+            values = [record.milk_kg, record.fat_pct, record.protein_pct, record.scc]
+        elif kind == "treatment":
+            values = [record.diagnosis, record.drug, record.dose, record.vet]
+        elif kind == "vet":
+            values = [record.kind, record.drug_or_method, record.result]
+        elif kind == "movement":
+            values = [record.from_group.name if record.from_group else None,
+                      record.to_group.name if record.to_group else None, record.reason]
+        else:
+            values = [record.kind, record.reason, record.live_weight_kg, record.act_no]
+        details = [(label, value) for label, value in zip(_RECORD_LABELS[kind], values)
+                   if value not in (None, "")]
+        items.append({"record": record, "animal": animal, "details": details})
+    pages = max((total + page_size - 1) // page_size, 1)
+    return templates.TemplateResponse(request, "records.html", {
+        "active": "", "title": title, "items": items, "total": total, "page": page, "pages": pages,
+    })
 
 
 PER_PAGE = 50
@@ -1134,4 +1200,9 @@ def issues(request: Request, show: str = "open", session: Session = Depends(get_
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    try:
+        with engine.connect() as connection:
+            connection.execute(select(1))
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "Database is unavailable") from exc
+    return {"status": "ok", "database": "ok"}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}KPC · Цифровой паспорт КРС{% endblock %}</title>
+<title>{% block title %}Compas · Цифровой паспорт КРС{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/form.css">
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -28,8 +28,12 @@
   </div>
 </div></header>
 <main><div class="wrap">{% block content %}{% endblock %}</div></main>
+<script>
+document.getElementById("tt").onclick=function(){var r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches),n=d?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+</script>
+{% if request.session.get('user_id') %}
 <aside class="assistant" id="assistant">
-  <button class="assistant-toggle" id="assistant-toggle" type="button" aria-expanded="false" aria-controls="assistant-panel">✦ Помощник</button>
+  <button class="assistant-toggle" id="assistant-toggle" type="button" aria-expanded="false" aria-controls="assistant-panel">Помощник</button>
   <section class="assistant-panel" id="assistant-panel" hidden aria-label="Помощник по данным хозяйства">
     <div class="assistant-head"><strong>Помощник по хозяйству</strong><button type="button" id="assistant-close" aria-label="Закрыть чат">×</button></div>
     <div class="assistant-messages" id="assistant-messages" aria-live="polite"><div class="assistant-msg bot">Спросите про животное по ИНЖ или инвентарному номеру, поголовье или очередь разбора.</div></div>
@@ -38,12 +42,12 @@
   </section>
 </aside>
 <script>
-document.getElementById("tt").onclick=function(){var r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches),n=d?"light":"dark";r.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
 const panel=document.getElementById("assistant-panel"),toggle=document.getElementById("assistant-toggle"),messages=document.getElementById("assistant-messages"),input=document.getElementById("assistant-input");
 function setChat(open){panel.hidden=!open;toggle.setAttribute("aria-expanded",String(open));if(open)input.focus()}
 toggle.onclick=()=>setChat(panel.hidden);document.getElementById("assistant-close").onclick=()=>setChat(false);
 document.getElementById("assistant-form").onsubmit=async function(e){e.preventDefault();const message=input.value.trim();if(!message)return;const user=document.createElement("div");user.className="assistant-msg user";user.textContent=message;messages.append(user);input.value="";const pending=document.createElement("div");pending.className="assistant-msg bot";pending.textContent="Смотрю данные…";messages.append(pending);messages.scrollTop=messages.scrollHeight;
 try{const response=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message})});if(!response.ok)throw new Error();const data=await response.json();pending.textContent=data.answer;for(const item of data.links||[]){const link=document.createElement("a");link.href=item.url;link.textContent=item.label;link.className="assistant-link";pending.append(document.createElement("br"),link)}}catch(_){pending.textContent="Не удалось получить ответ. Попробуйте ещё раз."}messages.scrollTop=messages.scrollHeight;};
 </script>
+{% endif %}
 </body>
 </html>

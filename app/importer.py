@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from .config import BASE_DIR
-from .db import Base, SessionLocal, engine, ensure_animal_schema
+from .db import Base, SessionLocal, engine, upgrade_schema
 from .normalize import (GROUPS, BullMatcher, clean_str, is_blank, norm_breed, norm_diagnosis,
                         norm_group, norm_inzh, norm_sex, norm_status, norm_vet_result,
                         parse_date, parse_float, parse_int, parse_origin)
@@ -532,7 +532,7 @@ class _Tag:
 
 def import_file(path, force: bool = False) -> dict:
     Base.metadata.create_all(engine)
-    ensure_animal_schema()
+    upgrade_schema()
     with SessionLocal() as session:
         return Importer(session, path, force).run()
 

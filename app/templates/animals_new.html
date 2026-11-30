@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Новое животное · Цифровой паспорт КРС{% endblock %}
+{% block title %}Новое животное · Compas{% endblock %}
 {% macro field(name, label, hint='', req=False, cls='') %}
 <div class="fld {{ cls }} {{ 'bad' if errors.get(name) }}">
   <label for="{{ name }}">{{ label }}{% if req %}<span class="req">*</span>{% endif %}</label>

@@ -24,20 +24,40 @@ class Base(DeclarativeBase):
     pass
 
 
-def ensure_animal_schema():
-    """Additive compatibility migration for the existing SQLite/PostgreSQL database."""
-    if not inspect(engine).has_table("animals"):
+def _migration_1_animal_account_fields(conn):
+    cols = {c["name"] for c in inspect(conn).get_columns("animals")}
+    if "owner_id" not in cols:
+        conn.execute(text("ALTER TABLE animals ADD COLUMN owner_id INTEGER REFERENCES users(id)"))
+    if "photo_path" not in cols:
+        conn.execute(text("ALTER TABLE animals ADD COLUMN photo_path VARCHAR(255)"))
+    if "share_token" not in cols:
+        conn.execute(text("ALTER TABLE animals ADD COLUMN share_token VARCHAR(64)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_animals_owner_id ON animals(owner_id)"))
+    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_animals_share_token ON animals(share_token)"))
+
+
+_SCHEMA_MIGRATIONS = ((1, _migration_1_animal_account_fields),)
+
+
+def upgrade_schema(bind=None):
+    """Apply unapplied additive schema revisions to the active database."""
+    bind = bind or engine
+    if not inspect(bind).has_table("animals"):
         return
-    cols = {c["name"] for c in inspect(engine).get_columns("animals")}
-    with engine.begin() as conn:
-        if "owner_id" not in cols:
-            conn.execute(text("ALTER TABLE animals ADD COLUMN owner_id INTEGER REFERENCES users(id)"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_animals_owner_id ON animals(owner_id)"))
-        if "photo_path" not in cols:
-            conn.execute(text("ALTER TABLE animals ADD COLUMN photo_path VARCHAR(255)"))
-        if "share_token" not in cols:
-            conn.execute(text("ALTER TABLE animals ADD COLUMN share_token VARCHAR(64)"))
-            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_animals_share_token ON animals(share_token)"))
+    with bind.begin() as conn:
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+        current = conn.execute(text("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")).scalar_one()
+        for version, migrate in _SCHEMA_MIGRATIONS:
+            if version <= current:
+                continue
+            migrate(conn)
+            conn.execute(text("INSERT INTO schema_migrations (version) VALUES (:version)"),
+                          {"version": version})
 
 
 def get_session():

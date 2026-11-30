@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Журнал изменений · KPC{% endblock %}
+{% block title %}Журнал изменений · Compas{% endblock %}
 {% block content %}
 <section class="hero"><p class="eyebrow">КОНТРОЛЬ ЗАПИСЕЙ</p><h1>Журнал изменений</h1><p class="lead">Последние 300 действий: добавление животного, события или фото, изменение и удаление событий.</p></section>
 {% if logs %}<div class="audit-list">{% for item in logs %}<article class="audit-card"><div class="audit-head"><div><strong>{{ item.record.action|capitalize }} · {{ item.record.event_type|replace('_',' ')|capitalize }}</strong><p><a href="/animals/{{ item.record.animal_id }}">{{ item.animal }}</a> · {{ item.actor }}</p></div><time>{{ item.record.created_at|fdatetime }}</time></div><details><summary>Показать данные изменения</summary><div class="audit-json">{% if item.before %}<div><small>До</small><pre>{{ item.before }}</pre></div>{% endif %}{% if item.after %}<div><small>После</small><pre>{{ item.after }}</pre></div>{% endif %}</div></details></article>{% endfor %}</div>

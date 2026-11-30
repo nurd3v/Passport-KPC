@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Животные · Цифровой паспорт КРС{% endblock %}
+{% block title %}Животные · Compas{% endblock %}
 {% block content %}
 <div class="ttl"><h1>Животные</h1>{% if request.session.get('role') in ['admin', 'manager', 'zootechnician', 'user'] %}<a class="btn" href="/animals/new">+ Добавить животное</a>{% endif %}</div>
 <form class="f" action="/animals">
