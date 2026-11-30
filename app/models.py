@@ -227,3 +227,88 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(80))
     password_hash: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20))
+
+
+class FacilityProblem(Base):
+    """A trackable operational problem reported by the dairy complex team."""
+    __tablename__ = "facility_problems"
+    __table_args__ = (
+        Index("ix_facility_problems_status_created", "status", "created_at"),
+        Index("ix_facility_problems_reporter", "reporter_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(32), index=True)
+    location: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(12), default="normal", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolution: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    reporter: Mapped["User"] = relationship(foreign_keys=[reporter_id])
+    assignee: Mapped["User | None"] = relationship(foreign_keys=[assignee_id])
+    activities: Mapped[list["FacilityProblemActivity"]] = relationship(
+        back_populates="problem", order_by="FacilityProblemActivity.created_at", cascade="all, delete-orphan")
+
+
+class FacilityProblemActivity(Base):
+    __tablename__ = "facility_problem_activities"
+    __table_args__ = (Index("ix_problem_activity_problem_created", "problem_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(ForeignKey("facility_problems.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    action: Mapped[str] = mapped_column(String(24))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+    actor: Mapped["User | None"] = relationship()
+    problem: Mapped["FacilityProblem"] = relationship(back_populates="activities")
+
+
+class ShiftHandover(Base):
+    """Open work passed from one dairy-complex shift to the next."""
+    __tablename__ = "shift_handovers"
+    __table_args__ = (
+        Index("ix_shift_handovers_status_created", "status", "created_at"),
+        Index("ix_shift_handovers_assignee", "assignee_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    area: Mapped[str] = mapped_column(String(100))
+    details: Mapped[str] = mapped_column(Text)
+    shift: Mapped[str] = mapped_column(String(16))
+    priority: Mapped[str] = mapped_column(String(12), default="normal", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    creator: Mapped["User"] = relationship(foreign_keys=[created_by_id])
+    assignee: Mapped["User | None"] = relationship(foreign_keys=[assignee_id])
+    activities: Mapped[list["ShiftHandoverActivity"]] = relationship(
+        back_populates="handover", order_by="ShiftHandoverActivity.created_at",
+        cascade="all, delete-orphan")
+
+
+class ShiftHandoverActivity(Base):
+    __tablename__ = "shift_handover_activities"
+    __table_args__ = (Index("ix_shift_handover_activity_created", "handover_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    handover_id: Mapped[int] = mapped_column(ForeignKey("shift_handovers.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    action: Mapped[str] = mapped_column(String(24))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+    actor: Mapped["User | None"] = relationship()
+    handover: Mapped["ShiftHandover"] = relationship(back_populates="activities")

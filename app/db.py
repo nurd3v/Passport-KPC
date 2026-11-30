@@ -36,7 +36,23 @@ def _migration_1_animal_account_fields(conn):
     conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_animals_share_token ON animals(share_token)"))
 
 
-_SCHEMA_MIGRATIONS = ((1, _migration_1_animal_account_fields),)
+def _migration_2_facility_problem_registry(conn):
+    from . import models
+    models.FacilityProblem.__table__.create(bind=conn, checkfirst=True)
+    models.FacilityProblemActivity.__table__.create(bind=conn, checkfirst=True)
+
+
+def _migration_3_shift_handover(conn):
+    from . import models
+    models.ShiftHandover.__table__.create(bind=conn, checkfirst=True)
+    models.ShiftHandoverActivity.__table__.create(bind=conn, checkfirst=True)
+
+
+_SCHEMA_MIGRATIONS = (
+    (1, _migration_1_animal_account_fields),
+    (2, _migration_2_facility_problem_registry),
+    (3, _migration_3_shift_handover),
+)
 
 
 def upgrade_schema(bind=None):

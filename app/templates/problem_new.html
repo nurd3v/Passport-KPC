@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Новое сообщение · Проблемы комплекса{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ЖУРНАЛ ПРОБЛЕМ</p><h1>Сообщить о проблеме</h1><p class="lead">Опишите, что произошло и где нужна помощь.</p></div><a class="btn ghost" href="/problems">К списку</a></div>
+{% if error %}<div class="note bad">{{ error }}</div>{% endif %}
+<section class="card problem-form-card"><form class="problem-form" action="/problems/new" method="post">
+  <label>Краткое название<input name="title" maxlength="120" value="{{ values.get('title', '') }}" required placeholder="Например: остановился насос охлаждения"></label>
+  <div class="problem-form-row"><label>Категория<select name="category" required><option value="">Выберите категорию</option>{% for key, label in categories.items() %}<option value="{{ key }}" {{ 'selected' if values.get('category') == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Приоритет<select name="priority" required>{% for key, label in priorities.items() %}<option value="{{ key }}" {{ 'selected' if values.get('priority', 'normal') == key }}>{{ label }}</option>{% endfor %}</select></label></div>
+  <label>Участок или место<input name="location" maxlength="100" value="{{ values.get('location', '') }}" required placeholder="Цех, корпус, линия"></label>
+  <label>Описание<textarea name="description" maxlength="5000" rows="6" required placeholder="Что произошло, когда заметили, на что повлияло?">{{ values.get('description', '') }}</textarea></label>
+  <div class="problem-form-actions"><button class="btn" type="submit">Зарегистрировать</button><a class="btn ghost" href="/problems">Отмена</a></div>
+</form></section>
+{% endblock %}

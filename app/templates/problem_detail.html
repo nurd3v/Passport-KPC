@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ problem.title }} · Проблемы комплекса{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ЗАПИСЬ №{{ problem.id }} · {{ categories.get(problem.category, problem.category) }}</p><h1>{{ problem.title }}</h1><p class="lead">{{ problem.location }} · создана {{ problem.created_at|fdatetime }} · {{ problem.reporter.full_name }}</p></div><a class="btn ghost" href="/problems">К списку</a></div>
+<div class="problem-detail-grid"><section class="card problem-description"><div class="problem-tags"><span class="problem-status {{ problem.status }}">{{ statuses.get(problem.status, problem.status) }}</span><span class="problem-priority {{ problem.priority }}">Приоритет: {{ priorities.get(problem.priority, problem.priority) }}</span></div><h2>Описание</h2><p class="problem-preserve">{{ problem.description }}</p>{% if problem.resolution %}<h2>Решение</h2><p class="problem-preserve">{{ problem.resolution }}</p>{% endif %}<p class="muted">Ответственный: {{ problem.assignee.full_name if problem.assignee else 'Пока не назначен' }}</p></section>
+{% if staff %}<section class="card problem-update-card"><h2>Обновить состояние</h2><form class="problem-form" method="post" action="/problems/{{ problem.id }}/update">
+  <label>Статус<select name="status">{% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if problem.status == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Приоритет<select name="priority">{% for key, label in priorities.items() %}<option value="{{ key }}" {{ 'selected' if problem.priority == key }}>{{ label }}</option>{% endfor %}</select></label>
+  {% if can_assign %}<label>Ответственный<select name="assignee_id"><option value="">Не назначен</option>{% for employee in employees %}<option value="{{ employee.id }}" {{ 'selected' if problem.assignee_id == employee.id }}>{{ employee.full_name }} · {{ employee.role }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Комментарий<textarea name="note" rows="3" maxlength="2000" placeholder="Что сделали или что нужно сделать дальше?">{% if problem.status == 'resolved' %}{{ problem.resolution or '' }}{% endif %}</textarea></label>
+  <button class="btn" type="submit">Сохранить обновление</button>
+</form></section>{% endif %}</div>
+<section class="problem-history"><h2>История</h2><ol>{% for activity in problem.activities|reverse %}<li><time>{{ activity.created_at|fdatetime }}</time><strong>{{ activity.actor.full_name if activity.actor else 'Система' }}</strong><p>{{ activity.note or activity.action }}</p></li>{% endfor %}</ol></section>
+{% endblock %}

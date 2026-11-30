@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Проблемы комплекса · Compas{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ОПЕРАЦИОННЫЙ МОДУЛЬ</p><h1>Проблемы молочного комплекса</h1><p class="lead">Регистрируйте инциденты, назначайте ответственных и следите за ходом решения.</p></div><div class="module-actions">{% if request.session.get('role') in ['admin', 'manager', 'zootechnician', 'vet', 'operator'] %}<a class="btn ghost" href="/handover">Передача смены</a>{% endif %}<a class="btn" href="/problems/new">Сообщить о проблеме</a></div></div>
+<section class="problem-summary" aria-label="Сводка проблем">
+  <div><span>Всего</span><strong>{{ total }}</strong></div>
+  <div><span>Открытые</span><strong>{{ counts.get('open', 0) }}</strong></div>
+  <div><span>В работе</span><strong>{{ counts.get('in_progress', 0) }}</strong></div>
+  <div><span>Решённые</span><strong>{{ counts.get('resolved', 0) }}</strong></div>
+</section>
+<form class="problem-filters" action="/problems" method="get">
+  <label>Статус<select name="status"><option value="">Все статусы</option>{% for key, label in status_labels.items() %}<option value="{{ key }}" {{ 'selected' if selected_status == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Категория<select name="category"><option value="">Все категории</option>{% for key, label in category_labels.items() %}<option value="{{ key }}" {{ 'selected' if selected_category == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <button class="btn ghost" type="submit">Фильтровать</button>
+  {% if selected_status or selected_category %}<a class="btn ghost" href="/problems">Сбросить</a>{% endif %}
+</form>
+{% if problems %}
+<div class="tw problem-table-wrap"><table class="problem-table"><thead><tr><th>Проблема</th><th>Категория</th><th>Статус</th><th>Приоритет</th><th>Ответственный</th><th>Обновлено</th></tr></thead><tbody>
+{% for problem in problems %}<tr><td><a class="problem-title" href="/problems/{{ problem.id }}">{{ problem.title }}</a><small>{{ problem.location }}</small></td><td>{{ category_labels.get(problem.category, problem.category) }}</td><td><span class="problem-status {{ problem.status }}">{{ status_labels.get(problem.status, problem.status) }}</span></td><td><span class="problem-priority {{ problem.priority }}">{{ priority_labels.get(problem.priority, problem.priority) }}</span></td><td>{{ problem.assignee.full_name if problem.assignee else 'Не назначен' }}</td><td>{{ problem.updated_at|fdatetime }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<section class="card problem-empty"><h2>Проблем пока нет</h2><p class="muted">Создайте первую запись, чтобы команда могла назначить ответственного и отследить решение.</p><a class="btn" href="/problems/new">Сообщить о проблеме</a></section>{% endif %}
+{% endblock %}

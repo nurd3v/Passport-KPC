@@ -1,5 +1,5 @@
 """Точка входа приложения."""
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 import re
 import hashlib
@@ -225,22 +225,25 @@ app.add_middleware(SessionMiddleware, secret_key=config.SECRET_KEY, same_site="l
 
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, error: str = ""):
-    return templates.TemplateResponse(request, "login.html", {"error": error, "active": ""})
+def login_page(request: Request, error: str = "", next: str = ""):
+    return templates.TemplateResponse(request, "login.html", {"error": error, "active": "", "next": next})
 
 
 @app.post("/login")
-async def login(request: Request, login: str = Form(...), password: str = Form(...)):
+async def login(request: Request, login: str = Form(...), password: str = Form(...), next: str = Form("")):
     with SessionLocal() as session:
         user = session.scalar(select(models.User).where(models.User.login == login.strip().lower()))
         if len(password) > 256 or not user or not _password_ok(password, user.password_hash):
-            return templates.TemplateResponse(request, "login.html", {"error": "Неверный логин или пароль", "active": ""}, status_code=401)
+            return templates.TemplateResponse(request, "login.html", {
+                "error": "Неверный логин или пароль", "active": "", "next": next,
+            }, status_code=401)
         uid = user.id
         role = user.role
     request.session.clear()
     request.session["user_id"] = uid
     request.session["role"] = role
-    return RedirectResponse("/", status_code=303)
+    destination = next if next.startswith("/") and not next.startswith("//") and "\\" not in next else "/"
+    return RedirectResponse(destination, status_code=303)
 
 
 @app.get("/register", response_class=HTMLResponse)
@@ -338,6 +341,19 @@ async def team_change_role(request: Request, user_id: int, session: Session = De
 _SEX = {"F": "Самка", "M": "Самец"}
 _ORIGIN = {"own": "Свой приплод", "import": "Импорт", "purchase": "Покупка"}
 _US = {"pregnant": "стельна", "open": "не стельна"}
+_PROBLEM_CATEGORIES = {
+    "equipment": "Оборудование",
+    "milk_quality": "Качество молока",
+    "animal_health": "Здоровье животных",
+    "utilities": "Коммуникации и инфраструктура",
+    "safety": "Охрана труда и безопасность",
+    "other": "Другое",
+}
+_PROBLEM_PRIORITIES = {"low": "Низкий", "normal": "Обычный", "high": "Высокий", "critical": "Критический"}
+_PROBLEM_STATUSES = {"open": "Открыта", "in_progress": "В работе", "resolved": "Решена"}
+_HANDOVER_SHIFTS = {"morning": "Утренняя", "evening": "Вечерняя", "night": "Ночная"}
+_HANDOVER_PRIORITIES = {"normal": "Обычный", "high": "Высокий", "critical": "Срочный"}
+_HANDOVER_STATUSES = {"open": "Ожидает передачи", "accepted": "Принято сменой", "done": "Выполнено"}
 
 
 def _current_tag(animal: models.Animal) -> int | None:
@@ -462,7 +478,7 @@ def _events(s: Session, a: models.Animal) -> list[dict]:
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, session: Session = Depends(get_session)):
     if not getattr(request.state, "user", None):
-        return templates.TemplateResponse(request, "landing.html", {"active": ""})
+        return RedirectResponse("/login", status_code=303)
     user = request.state.user
     is_admin = user["role"] == "admin"
     has_full_herd = _has_full_herd_access(request)
@@ -570,6 +586,285 @@ def records_list(request: Request, kind: str, page: int = 1, session: Session = 
     return templates.TemplateResponse(request, "records.html", {
         "active": "", "title": title, "items": items, "total": total, "page": page, "pages": pages,
     })
+
+
+def _problem_visibility_stmt(request: Request):
+    stmt = select(models.FacilityProblem)
+    if not _has_full_herd_access(request):
+        stmt = stmt.where(models.FacilityProblem.reporter_id == request.state.user["id"])
+    return stmt
+
+
+def _problem_form_context(values=None, error=""):
+    return {
+        "active": "problems", "values": values or {}, "error": error,
+        "categories": _PROBLEM_CATEGORIES, "priorities": _PROBLEM_PRIORITIES,
+    }
+
+
+@app.get("/problems", response_class=HTMLResponse)
+def problems_page(request: Request, status: str = "", category: str = "", session: Session = Depends(get_session)):
+    stmt = _problem_visibility_stmt(request)
+    if status in _PROBLEM_STATUSES:
+        stmt = stmt.where(models.FacilityProblem.status == status)
+    if category in _PROBLEM_CATEGORIES:
+        stmt = stmt.where(models.FacilityProblem.category == category)
+    problems = session.scalars(stmt.options(
+        selectinload(models.FacilityProblem.reporter),
+        selectinload(models.FacilityProblem.assignee),
+    ).order_by(models.FacilityProblem.priority.desc(), models.FacilityProblem.updated_at.desc()).limit(300)).all()
+    counts_stmt = _problem_visibility_stmt(request).with_only_columns(
+        models.FacilityProblem.status, func.count(models.FacilityProblem.id)).group_by(models.FacilityProblem.status)
+    counts = dict(session.execute(counts_stmt).all())
+    return templates.TemplateResponse(request, "problems.html", {
+        "active": "problems", "problems": problems, "total": sum(counts.values()),
+        "counts": counts, "status_labels": _PROBLEM_STATUSES,
+        "category_labels": _PROBLEM_CATEGORIES, "priority_labels": _PROBLEM_PRIORITIES,
+        "selected_status": status, "selected_category": category,
+    })
+
+
+@app.get("/problems/new", response_class=HTMLResponse)
+def problem_new(request: Request):
+    return templates.TemplateResponse(request, "problem_new.html", _problem_form_context())
+
+
+@app.post("/problems/new", response_class=HTMLResponse)
+async def problem_create(request: Request, session: Session = Depends(get_session)):
+    form = await request.form()
+    values = {key: str(form.get(key, "")).strip() for key in
+              ("title", "category", "location", "description", "priority")}
+    error = ""
+    if not values["title"] or len(values["title"]) > 120:
+        error = "Укажите краткое название проблемы (до 120 символов)."
+    elif values["category"] not in _PROBLEM_CATEGORIES:
+        error = "Выберите категорию."
+    elif not values["location"] or len(values["location"]) > 100:
+        error = "Укажите участок или место (до 100 символов)."
+    elif not values["description"] or len(values["description"]) > 5000:
+        error = "Опишите проблему (до 5000 символов)."
+    elif values["priority"] not in _PROBLEM_PRIORITIES:
+        error = "Выберите приоритет."
+    if error:
+        return templates.TemplateResponse(request, "problem_new.html",
+                                          _problem_form_context(values, error), status_code=422)
+    problem = models.FacilityProblem(
+        title=values["title"], category=values["category"], location=values["location"],
+        description=values["description"], priority=values["priority"], status="open",
+        reporter_id=request.state.user["id"],
+    )
+    session.add(problem)
+    session.flush()
+    session.add(models.FacilityProblemActivity(
+        problem_id=problem.id, actor_id=request.state.user["id"], action="created", note="Проблема зарегистрирована."))
+    session.commit()
+    return RedirectResponse(f"/problems/{problem.id}", status_code=303)
+
+
+@app.get("/problems/{problem_id}", response_class=HTMLResponse)
+def problem_detail(request: Request, problem_id: int, session: Session = Depends(get_session)):
+    problem = session.scalar(_problem_visibility_stmt(request).where(
+        models.FacilityProblem.id == problem_id).options(
+            selectinload(models.FacilityProblem.reporter),
+            selectinload(models.FacilityProblem.assignee),
+            selectinload(models.FacilityProblem.activities).selectinload(models.FacilityProblemActivity.actor),
+        ))
+    if not problem:
+        raise HTTPException(404, "Запись не найдена")
+    staff = _has_full_herd_access(request)
+    employees = session.scalars(select(models.User).where(
+        models.User.role.in_(list(_STAFF_ROLES) + ["admin"])).order_by(models.User.full_name)).all() if request.state.user["role"] in {"admin", "manager"} else []
+    return templates.TemplateResponse(request, "problem_detail.html", {
+        "active": "problems", "problem": problem, "staff": staff,
+        "can_assign": request.state.user["role"] in {"admin", "manager"},
+        "employees": employees, "categories": _PROBLEM_CATEGORIES,
+        "statuses": _PROBLEM_STATUSES, "priorities": _PROBLEM_PRIORITIES,
+    })
+
+
+@app.post("/problems/{problem_id}/update")
+async def problem_update(request: Request, problem_id: int, session: Session = Depends(get_session)):
+    if not _has_full_herd_access(request):
+        raise HTTPException(403, "Обновлять статус могут только сотрудники комплекса.")
+    problem = session.get(models.FacilityProblem, problem_id)
+    if not problem:
+        raise HTTPException(404, "Запись не найдена")
+    form = await request.form()
+    status = str(form.get("status", problem.status))
+    priority = str(form.get("priority", problem.priority))
+    note = str(form.get("note", "")).strip()
+    if status not in _PROBLEM_STATUSES or priority not in _PROBLEM_PRIORITIES or len(note) > 2000:
+        raise HTTPException(422, "Проверьте статус, приоритет и комментарий.")
+    old_status, old_priority, old_assignee = problem.status, problem.priority, problem.assignee_id
+    problem.status = status
+    problem.priority = priority
+    if status == "resolved" and note:
+        problem.resolution = note
+    if request.state.user["role"] in {"admin", "manager"}:
+        assignee_raw = str(form.get("assignee_id", "")).strip()
+        if assignee_raw:
+            try:
+                assignee_id = int(assignee_raw)
+            except ValueError as exc:
+                raise HTTPException(422, "Некорректный ответственный.") from exc
+            assignee = session.get(models.User, assignee_id)
+            if not assignee or assignee.role not in _STAFF_ROLES and assignee.role != "admin":
+                raise HTTPException(422, "Выберите сотрудника комплекса.")
+            problem.assignee_id = assignee_id
+        else:
+            problem.assignee_id = None
+    changes = []
+    if status != old_status:
+        changes.append(f"Статус: {_PROBLEM_STATUSES[old_status]} → {_PROBLEM_STATUSES[status]}")
+    if priority != old_priority:
+        changes.append(f"Приоритет: {_PROBLEM_PRIORITIES[old_priority]} → {_PROBLEM_PRIORITIES[priority]}")
+    if problem.assignee_id != old_assignee:
+        changes.append("Изменён ответственный.")
+    if note:
+        changes.append(note)
+    session.add(models.FacilityProblemActivity(
+        problem_id=problem.id, actor_id=request.state.user["id"], action="updated",
+        note=" ".join(changes) or "Карточка обновлена."))
+    problem.updated_at = datetime.utcnow()
+    session.commit()
+    return RedirectResponse(f"/problems/{problem.id}", status_code=303)
+
+
+def _require_staff(request: Request):
+    if not _has_full_herd_access(request):
+        raise HTTPException(403, "Журнал передачи смены доступен сотрудникам комплекса.")
+
+
+@app.get("/handover", response_class=HTMLResponse)
+def handover_page(request: Request, status: str = "", session: Session = Depends(get_session)):
+    _require_staff(request)
+    stmt = select(models.ShiftHandover).options(
+        selectinload(models.ShiftHandover.creator), selectinload(models.ShiftHandover.assignee))
+    if status in _HANDOVER_STATUSES:
+        stmt = stmt.where(models.ShiftHandover.status == status)
+    records = session.scalars(stmt.order_by(
+        models.ShiftHandover.priority.desc(), models.ShiftHandover.updated_at.desc()).limit(300)).all()
+    counts = dict(session.execute(select(
+        models.ShiftHandover.status, func.count(models.ShiftHandover.id)
+    ).group_by(models.ShiftHandover.status)).all())
+    return templates.TemplateResponse(request, "handover.html", {
+        "active": "handover", "records": records, "counts": counts, "total": sum(counts.values()),
+        "statuses": _HANDOVER_STATUSES, "shifts": _HANDOVER_SHIFTS,
+        "priorities": _HANDOVER_PRIORITIES, "selected_status": status,
+    })
+
+
+def _handover_form_context(values=None, error=""):
+    return {"active": "handover", "values": values or {}, "error": error,
+            "shifts": _HANDOVER_SHIFTS, "priorities": _HANDOVER_PRIORITIES}
+
+
+@app.get("/handover/new", response_class=HTMLResponse)
+def handover_new(request: Request):
+    _require_staff(request)
+    return templates.TemplateResponse(request, "handover_new.html", _handover_form_context())
+
+
+@app.post("/handover/new", response_class=HTMLResponse)
+async def handover_create(request: Request, session: Session = Depends(get_session)):
+    _require_staff(request)
+    form = await request.form()
+    values = {key: str(form.get(key, "")).strip() for key in
+              ("title", "area", "details", "shift", "priority", "due_at")}
+    error = ""
+    if not values["title"] or len(values["title"]) > 120:
+        error = "Укажите короткое описание дела (до 120 символов)."
+    elif not values["area"] or len(values["area"]) > 100:
+        error = "Укажите участок или место (до 100 символов)."
+    elif not values["details"] or len(values["details"]) > 3000:
+        error = "Добавьте подробности (до 3000 символов)."
+    elif values["shift"] not in _HANDOVER_SHIFTS:
+        error = "Выберите смену."
+    elif values["priority"] not in _HANDOVER_PRIORITIES:
+        error = "Выберите приоритет."
+    due_at = None
+    if not error and values["due_at"]:
+        try:
+            due_at = datetime.fromisoformat(values["due_at"])
+        except ValueError:
+            error = "Проверьте дату и время выполнения."
+    if error:
+        return templates.TemplateResponse(request, "handover_new.html",
+            _handover_form_context(values, error), status_code=422)
+    record = models.ShiftHandover(
+        title=values["title"], area=values["area"], details=values["details"],
+        shift=values["shift"], priority=values["priority"], status="open",
+        created_by_id=request.state.user["id"], due_at=due_at,
+    )
+    session.add(record)
+    session.flush()
+    session.add(models.ShiftHandoverActivity(
+        handover_id=record.id, actor_id=request.state.user["id"], action="created",
+        note=f"Передача из смены «{_HANDOVER_SHIFTS[values['shift']]}»."))
+    session.commit()
+    return RedirectResponse(f"/handover/{record.id}", status_code=303)
+
+
+@app.get("/handover/{handover_id}", response_class=HTMLResponse)
+def handover_detail(request: Request, handover_id: int, session: Session = Depends(get_session)):
+    _require_staff(request)
+    record = session.scalar(select(models.ShiftHandover).where(
+        models.ShiftHandover.id == handover_id).options(
+            selectinload(models.ShiftHandover.creator), selectinload(models.ShiftHandover.assignee),
+            selectinload(models.ShiftHandover.activities).selectinload(models.ShiftHandoverActivity.actor)))
+    if not record:
+        raise HTTPException(404, "Запись передачи смены не найдена.")
+    employees = session.scalars(select(models.User).where(
+        models.User.role.in_(list(_STAFF_ROLES) + ["admin"])).order_by(models.User.full_name)).all()
+    return templates.TemplateResponse(request, "handover_detail.html", {
+        "active": "handover", "record": record, "shifts": _HANDOVER_SHIFTS,
+        "statuses": _HANDOVER_STATUSES, "priorities": _HANDOVER_PRIORITIES,
+        "employees": employees, "can_assign": request.state.user["role"] in {"admin", "manager"},
+    })
+
+
+@app.post("/handover/{handover_id}/update")
+async def handover_update(request: Request, handover_id: int, session: Session = Depends(get_session)):
+    _require_staff(request)
+    record = session.get(models.ShiftHandover, handover_id)
+    if not record:
+        raise HTTPException(404, "Запись передачи смены не найдена.")
+    form = await request.form()
+    status = str(form.get("status", record.status))
+    priority = str(form.get("priority", record.priority))
+    note = str(form.get("note", "")).strip()
+    if status not in _HANDOVER_STATUSES or priority not in _HANDOVER_PRIORITIES or len(note) > 2000:
+        raise HTTPException(422, "Проверьте статус, приоритет и комментарий.")
+    old_status, old_priority, old_assignee = record.status, record.priority, record.assignee_id
+    record.status, record.priority = status, priority
+    if request.state.user["role"] in {"admin", "manager"}:
+        raw_assignee = str(form.get("assignee_id", "")).strip()
+        if raw_assignee:
+            try:
+                assignee_id = int(raw_assignee)
+            except ValueError as exc:
+                raise HTTPException(422, "Некорректный ответственный.") from exc
+            assignee = session.get(models.User, assignee_id)
+            if not assignee or assignee.role not in _STAFF_ROLES and assignee.role != "admin":
+                raise HTTPException(422, "Выберите сотрудника комплекса.")
+            record.assignee_id = assignee_id
+        else:
+            record.assignee_id = None
+    changes = []
+    if status != old_status:
+        changes.append(f"Статус: {_HANDOVER_STATUSES[old_status]} → {_HANDOVER_STATUSES[status]}")
+    if priority != old_priority:
+        changes.append(f"Приоритет: {_HANDOVER_PRIORITIES[old_priority]} → {_HANDOVER_PRIORITIES[priority]}")
+    if record.assignee_id != old_assignee:
+        changes.append("Изменён ответственный.")
+    if note:
+        changes.append(note)
+    session.add(models.ShiftHandoverActivity(
+        handover_id=record.id, actor_id=request.state.user["id"], action="updated",
+        note=" ".join(changes) or "Запись обновлена."))
+    record.updated_at = datetime.utcnow()
+    session.commit()
+    return RedirectResponse(f"/handover/{record.id}", status_code=303)
 
 
 PER_PAGE = 50

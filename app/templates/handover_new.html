@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Передать дело смене · Compas{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ЖУРНАЛ СМЕНЫ</p><h1>Добавить дело для передачи</h1><p class="lead">Запишите, что следующей смене нужно знать или завершить.</p></div><a class="btn ghost" href="/handover">К журналу</a></div>
+{% if error %}<div class="note bad">{{ error }}</div>{% endif %}
+<section class="card problem-form-card"><form class="problem-form" action="/handover/new" method="post">
+<label>Коротко о деле<input name="title" maxlength="120" required value="{{ values.get('title','') }}" placeholder="Например: проверить температуру молока в танке"></label>
+<div class="problem-form-row"><label>Смена<select name="shift" required>{% for key,label in shifts.items() %}<option value="{{ key }}" {{ 'selected' if values.get('shift') == key }}>{{ label }}</option>{% endfor %}</select></label><label>Приоритет<select name="priority">{% for key,label in priorities.items() %}<option value="{{ key }}" {{ 'selected' if values.get('priority','normal') == key }}>{{ label }}</option>{% endfor %}</select></label></div>
+<label>Участок или место<input name="area" maxlength="100" required value="{{ values.get('area','') }}" placeholder="Например: телятник, секция 3"></label>
+<label>Что произошло и что нужно сделать<textarea name="details" maxlength="3000" rows="5" required placeholder="Укажите наблюдения, уже выполненные действия и следующий шаг">{{ values.get('details','') }}</textarea></label>
+<label>Срок (если есть)<input type="datetime-local" name="due_at" value="{{ values.get('due_at','') }}"></label>
+<div class="problem-form-actions"><button class="btn" type="submit">Передать следующей смене</button><a class="btn ghost" href="/handover">Отмена</a></div>
+</form></section>
+{% endblock %}

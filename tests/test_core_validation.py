@@ -1,16 +1,21 @@
 import unittest
+import atexit
 from types import SimpleNamespace
 from datetime import date
 
+import test_env  # noqa: F401 - configures a disposable database before app imports
 from app.normalize import norm_inzh, parse_date, parse_float, parse_int
 from app.services import parse_event_values
 from app.main import (_can_add_animals, _can_edit_event, _has_full_herd_access,
                       _visible_event_types, app, records_list)
 from app.db import Base, upgrade_schema
+from app.db import engine as test_engine
 from app.models import Animal, MilkTest, User
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 from starlette.requests import Request
+
+atexit.register(test_engine.dispose)
 
 
 class DataNormalizationTests(unittest.TestCase):
@@ -87,7 +92,15 @@ class SchemaMigrationTests(unittest.TestCase):
         self.assertTrue({"owner_id", "photo_path", "share_token"}.issubset(columns))
         with engine.connect() as connection:
             version = connection.execute(text("SELECT MAX(version) FROM schema_migrations")).scalar_one()
-        self.assertEqual(version, 1)
+            problem_table = inspect(connection).has_table("facility_problems")
+            activity_table = inspect(connection).has_table("facility_problem_activities")
+            handover_table = inspect(connection).has_table("shift_handovers")
+            handover_activity_table = inspect(connection).has_table("shift_handover_activities")
+        self.assertEqual(version, 3)
+        self.assertTrue(problem_table)
+        self.assertTrue(activity_table)
+        self.assertTrue(handover_table)
+        self.assertTrue(handover_activity_table)
         engine.dispose()
 
 

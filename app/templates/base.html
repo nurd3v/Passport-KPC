@@ -18,6 +18,8 @@
     <a href="/reminders" class="{{ 'on' if active == 'reminders' }}">Напоминания</a>
     <a href="/audit" class="{{ 'on' if active == 'audit' }}">Журнал</a>
     <a href="/reports" class="{{ 'on' if active == 'reports' }}">Отчёты</a>
+    <a href="/problems" class="{{ 'on' if active == 'problems' }}">Проблемы комплекса</a>
+    {% if request.session.get('role') in ['admin', 'manager', 'zootechnician', 'vet', 'operator'] %}<a href="/handover" class="{{ 'on' if active == 'handover' }}">Передача смены</a>{% endif %}
     {% if request.session.get('role') == 'admin' %}<a href="/issues" class="{{ 'on' if active == 'issues' }}">На разбор</a><a href="/team" class="{{ 'on' if active == 'team' }}">Сотрудники</a>{% endif %}
   </nav>
   <form class="qs" action="/animals"><input name="q" placeholder="ИНЖ, кличка или инв. №" aria-label="Поиск"></form>
