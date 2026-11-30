@@ -4,3 +4,4 @@ __pycache__/
 *.db
 .env
 import_report.json
+data/animal_photos/**

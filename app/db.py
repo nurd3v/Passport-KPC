@@ -1,5 +1,5 @@
 """Подключение к базе данных."""
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import DATABASE_URL
@@ -22,6 +22,19 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 class Base(DeclarativeBase):
     pass
+
+
+def ensure_animal_schema():
+    """Additive compatibility migration for the existing SQLite/PostgreSQL database."""
+    if not inspect(engine).has_table("animals"):
+        return
+    cols = {c["name"] for c in inspect(engine).get_columns("animals")}
+    with engine.begin() as conn:
+        if "owner_id" not in cols:
+            conn.execute(text("ALTER TABLE animals ADD COLUMN owner_id INTEGER REFERENCES users(id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_animals_owner_id ON animals(owner_id)"))
+        if "photo_path" not in cols:
+            conn.execute(text("ALTER TABLE animals ADD COLUMN photo_path VARCHAR(255)"))
 
 
 def get_session():

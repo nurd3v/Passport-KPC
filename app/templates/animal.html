@@ -2,8 +2,14 @@
 {% block title %}{{ a.inzh or a.name or 'Без ИНЖ' }} · Цифровой паспорт КРС{% endblock %}
 {% block content %}
 <p class="muted"><a href="/animals">← Все животные</a></p>
-<h1>{{ a.name or 'Без клички' }} <span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span></h1>
-<p class="lead">ИНЖ <strong>{{ a.inzh or 'не указан' }}</strong>{% if current_tag(a) %} · инв. № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
+<section class="animal-cover">
+  <div class="animal-photo">{% if a.photo_path %}<img src="/animals/{{ a.id }}/photo" alt="Фотография {{ a.name or a.inzh }}">{% else %}<div class="photo-placeholder"><span>🐄</span><small>ФОТО ЖИВОТНОГО</small></div>{% endif %}</div>
+  <div class="animal-intro"><p class="eyebrow">ПАСПОРТ ЖИВОТНОГО · №{{ a.id }}</p><h1>{{ a.name or 'Без клички' }}</h1><span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span>
+    <p class="lead">ИНЖ <strong>{{ a.inzh or 'не указан' }}</strong>{% if current_tag(a) %}<br>Инвентарный № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
+    <dl class="animal-facts"><dt>Пол</dt><dd>{{ SEX.get(a.sex, a.sex) }}</dd><dt>Порода</dt><dd>{{ a.breed or '—' }}</dd><dt>Рождение</dt><dd>{{ a.birth_date|fdate }}</dd><dt>Группа</dt><dd>{{ a.group.name if a.group else '—' }}</dd><dt>Происхождение</dt><dd>{{ ORIGIN.get(a.origin_type, a.origin_type) }}{% if a.origin_country %} · {{ a.origin_country }}{% endif %}</dd><dt>Мать</dt><dd>{{ a.dam.name or a.dam.inzh if a.dam else '—' }}</dd><dt>Отец</dt><dd>{{ a.sire.name if a.sire else '—' }}</dd></dl>
+    <form class="photo-upload" action="/animals/{{ a.id }}/photo" method="post" enctype="multipart/form-data"><label for="photo">{{ 'Заменить фотографию' if a.photo_path else 'Добавить фотографию' }}</label><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required><button class="btn" type="submit">Загрузить</button><small>JPG, PNG или WebP · до 5 МБ</small></form>
+  </div>
+</section>
 
 {% if request.query_params.get("created") %}<div class="note ok">Животное добавлено в базу. Его история начата.</div>{% endif %}
 {% if a.needs_review %}<div class="note">Запись помечена на проверку: данные при импорте были неполными.</div>{% endif %}

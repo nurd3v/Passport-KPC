@@ -81,6 +81,8 @@ class Animal(Base):
     status: Mapped[str] = mapped_column(String(10), default="in_herd")
     note: Mapped[str | None] = mapped_column(Text)
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, nullable=True)
+    photo_path: Mapped[str | None] = mapped_column(String(255))
 
     group: Mapped["Group | None"] = relationship()
     sire: Mapped["Bull | None"] = relationship()
@@ -88,6 +90,7 @@ class Animal(Base):
     tags: Mapped[list["TagAssignment"]] = relationship(
         back_populates="animal", order_by="TagAssignment.valid_from"
     )
+    owner: Mapped["User | None"] = relationship()
 
 
 class TagAssignment(Base):
