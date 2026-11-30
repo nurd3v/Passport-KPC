@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Анализ стада · KPC{% endblock %}
+{% block content %}
+<section class="hero insights-hero">
+  <p class="eyebrow">ЛОКАЛЬНЫЙ АНАЛИЗ ДАННЫХ</p>
+  <h1>Сигналы стада</h1>
+  <p class="lead">Сравниваем контрольные дойки каждой коровы с её собственными предыдущими измерениями и отмечаем резкие изменения для проверки.</p>
+</section>
+
+<div class="grid insight-stats">
+  <div class="card"><div class="num">{{ herd_count }}</div><p>Животных в стаде</p></div>
+  <div class="card"><div class="num">{{ fresh_count }}</div><p>С измерениями в свежем периоде</p></div>
+  <div class="card"><div class="num">{{ findings|length }}</div><p>Животных с сигналами</p></div>
+  <div class="card"><div class="num">{{ stale_count }}</div><p>Без свежих измерений</p></div>
+</div>
+
+<div class="note insight-method">
+  <strong>Как читать анализ</strong>
+  <p>Период считается относительно самой поздней даты контрольной дойки в вашей базе{% if data_date %}: {{ data_date|fdate }}{% endif %}. Сигнал снижения появляется, если последний удой как минимум на 20% ниже медианы трёх предыдущих измерений. Сигнал по СКК показывает рост как минимум вдвое относительно личной медианы. Это статистические подсказки для проверки записей и обсуждения с ветврачом, а не диагноз.</p>
+  <small>Животных без измерений за последние {{ window_days }} дней от даты данных не включаем в сравнение с недавними результатами.</small>
+</div>
+
+<h2>Нужна проверка</h2>
+{% if findings %}
+<div class="insight-list">
+  {% for item in findings %}
+  <article class="insight-card">
+    <div class="insight-title"><div><p class="eyebrow">ПОСЛЕДНЯЯ ДОЙКА · {{ item.latest.date|fdate }}</p><h3><a href="/animals/{{ item.animal.id }}">{{ item.label }}</a></h3><p class="muted">ИНЖ {{ item.animal.inzh or 'не указан' }}{% if item.tag %} · инв. № {{ item.tag }}{% endif %}</p></div><a class="btn insight-open" href="/animals/{{ item.animal.id }}">Открыть паспорт</a></div>
+    <div class="signal-list">
+      {% for signal in item.signals %}<div class="signal {{ signal.tone }}"><strong>{{ signal.title }}</strong><p>{{ signal.detail }}</p></div>{% endfor %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card no-insights"><div class="num">✓</div><h3>Сигналов не найдено</h3><p>В свежих измерениях нет резких изменений по выбранным правилам. Это не означает, что состояние животных полностью оценено.</p></div>
+{% endif %}
+
+<p class="muted insight-foot">Анализ выполняется внутри приложения на локальных данных хозяйства. Внешний ИИ-сервис не используется.</p>
+{% endblock %}

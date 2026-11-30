@@ -7,6 +7,8 @@ import hmac
 import os
 import secrets
 from uuid import uuid4
+from statistics import median
+from datetime import timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, JSONResponse
@@ -71,6 +73,9 @@ def assistant_reply(body: AssistantQuestion, request: Request, session: Session 
             return {"answer": "Очередь импорта доступна только администратору.", "links": []}
         open_issues = session.scalar(select(func.count()).select_from(models.ImportIssue).where(models.ImportIssue.resolved.is_(False)))
         return {"answer": f"В очереди на ручной разбор {open_issues} нерешённых записей.", "links": [{"label": "Открыть очередь разбора", "url": "/issues"}]}
+
+    if any(word in q for word in ("анализ", "сигнал", "удой", "стадо проверить")):
+        return {"answer": "Я сравниваю последние контрольные дойки с предыдущими измерениями каждой коровы и отмечаю резкие изменения для проверки.", "links": [{"label": "Открыть анализ стада", "url": "/insights"}]}
 
     if any(word in q for word in ("сколько", "количество", "поголов", "стад")):
         owner_id = request.state.user["id"]
@@ -321,6 +326,78 @@ def index(request: Request, session: Session = Depends(get_session)):
 
 
 PER_PAGE = 50
+
+
+@app.get("/insights", response_class=HTMLResponse)
+def herd_insights(request: Request, session: Session = Depends(get_session)):
+    """Explainable, local anomaly screening based on each cow's own milk-test history."""
+    user = request.state.user
+    herd_stmt = select(models.Animal).where(models.Animal.status == "in_herd")
+    if user["role"] != "admin":
+        herd_stmt = herd_stmt.where(models.Animal.owner_id == user["id"])
+    herd = session.scalars(herd_stmt.options(selectinload(models.Animal.tags))).all()
+    animal_by_id = {a.id: a for a in herd}
+    if animal_by_id:
+        measurements = session.scalars(
+            select(models.MilkTest)
+            .where(models.MilkTest.animal_id.in_(animal_by_id),
+                   or_(models.MilkTest.milk_kg.is_not(None), models.MilkTest.scc.is_not(None)))
+            .order_by(models.MilkTest.animal_id, models.MilkTest.date)
+        ).all()
+    else:
+        measurements = []
+
+    by_animal: dict[int, list[models.MilkTest]] = {}
+    for row in measurements:
+        by_animal.setdefault(row.animal_id, []).append(row)
+    data_date = max((row.date for row in measurements), default=None)
+    recent_from = data_date - timedelta(days=60) if data_date else None
+    fresh_ids = {aid for aid, rows in by_animal.items() if recent_from and rows[-1].date >= recent_from}
+    findings = []
+
+    for aid in fresh_ids:
+        rows = by_animal[aid]
+        latest = rows[-1]
+        signals = []
+        previous_milk = [r for r in rows[:-1] if r.milk_kg is not None]
+        if latest.milk_kg is not None and len(previous_milk) >= 3:
+            baseline = median(r.milk_kg for r in previous_milk[-3:])
+            if baseline > 0 and latest.date - previous_milk[-1].date <= timedelta(days=60):
+                change = (latest.milk_kg / baseline - 1) * 100
+                if change <= -20:
+                    signals.append({
+                        "title": "Удой заметно снизился",
+                        "detail": f"{latest.milk_kg:.1f} кг против медианы {baseline:.1f} кг по трём предыдущим контрольным дойкам (−{abs(change):.0f}%).",
+                        "tone": "warning",
+                    })
+
+        previous_scc = [r for r in rows[:-1] if r.scc is not None and r.scc > 0]
+        if latest.scc is not None and len(previous_scc) >= 3:
+            baseline_scc = median(r.scc for r in previous_scc[-3:])
+            if baseline_scc > 0 and latest.date - previous_scc[-1].date <= timedelta(days=60):
+                ratio = latest.scc / baseline_scc
+                if ratio >= 2:
+                    signals.append({
+                        "title": "СКК вырос относительно обычного уровня",
+                        "detail": f"{latest.scc:,} тыс./мл — примерно в {ratio:.1f} раза выше медианы трёх предыдущих измерений ({baseline_scc:,.0f} тыс./мл). Проверьте исходную запись и обсудите результат с ветврачом.",
+                        "tone": "warning",
+                    })
+        if signals:
+            animal = animal_by_id[aid]
+            findings.append({
+                "animal": animal,
+                "label": animal.name or animal.inzh or f"Животное {animal.id}",
+                "tag": _current_tag(animal),
+                "latest": latest,
+                "signals": signals,
+            })
+
+    findings.sort(key=lambda item: (len(item["signals"]), item["latest"].date), reverse=True)
+    return templates.TemplateResponse(request, "insights.html", {
+        "active": "insights", "herd_count": len(herd), "fresh_count": len(fresh_ids),
+        "stale_count": max(len(herd) - len(fresh_ids), 0), "findings": findings,
+        "data_date": data_date, "window_days": 60,
+    })
 
 
 @app.get("/animals", response_class=HTMLResponse)

@@ -13,6 +13,7 @@
   <nav>
     <a href="/" class="{{ 'on' if active == 'home' }}">Главная</a>
     <a href="/animals" class="{{ 'on' if active == 'animals' }}">Животные</a>
+    <a href="/insights" class="{{ 'on' if active == 'insights' }}">Анализ стада</a>
     {% if request.session.get('role') == 'admin' %}<a href="/issues" class="{{ 'on' if active == 'issues' }}">На разбор</a>{% endif %}
   </nav>
   <a class="nav-add" href="/animals/new">+ Добавить</a>
