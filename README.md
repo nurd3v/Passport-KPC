@@ -67,8 +67,8 @@ python -m app.create_staff
 ## 6. Запустить сайт
 
 ```powershell
-$env:SECRET_KEY = [guid]::NewGuid().ToString() + [guid]::NewGuid().ToString()
-$env:SECRET_KEY
+$env:SECRET_KEY = [guid]::NewGuid().ToString() + [guid]::NewGuid().ToString() # не обязательно для одноразового захода
+$env:SECRET_KEY  # не обязательно для одноразового захода
 python -m uvicorn app.main:app --reload
 ```
 
