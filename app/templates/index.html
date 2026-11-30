@@ -12,6 +12,17 @@
   {% endfor %}
 </div>
 
+<section class="herd-overview">
+  <div class="herd-overview-head"><div><h2>Состояние стада по группам</h2><p class="muted">Текущее количество животных в каждой производственной группе.</p><small class="muted">Проверка отмечает записи из очереди разбора, животных в стаде без группы или действующего инвентарного номера, а также коров старше двух лет без данных об отёлах или контрольных дойках.</small></div><a class="btn ghost" href="/animals?incomplete=1">История требует проверки · {{ incomplete_count }}</a></div>
+  <div class="tw"><table>
+    <tr><th>Группа</th>{% for key, label in status_columns %}<th>{{ label|capitalize }}</th>{% endfor %}<th>Всего</th></tr>
+    {% for gid, amounts in group_counts.items() %}
+    {% set row = namespace(total=0) %}{% for key, label in status_columns %}{% set row.total = row.total + amounts.get(key, 0) %}{% endfor %}
+    {% if row.total or gid is none %}<tr><td>{{ group_names.get(gid, 'Без группы') if gid is not none else 'Без группы' }}</td>{% for key, label in status_columns %}<td>{{ amounts.get(key, 0) }}</td>{% endfor %}<td><strong>{{ row.total }}</strong></td></tr>{% endif %}
+    {% endfor %}
+  </table></div>
+</section>
+
 <h2>Что в базе</h2>
 <div class="grid">
   {% for title, n, href in counts %}

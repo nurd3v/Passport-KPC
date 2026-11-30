@@ -5,21 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}KPC · Цифровой паспорт КРС{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/form.css">
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a class="logo" href="/"><span class="brand-mark">К</span><span><strong>KPC</strong><small>ЦИФРОВОЙ ПАСПОРТ КРС</small></span></a>
-  <nav>
+  <a class="logo" href="/"><span class="brand-mark">C</span><span><strong>Compas</strong><small>ЦИФРОВОЙ ПАСПОРТ КРС</small></span></a>
+  <nav aria-label="Основная навигация">
     <a href="/" class="{{ 'on' if active == 'home' }}">Главная</a>
     <a href="/animals" class="{{ 'on' if active == 'animals' }}">Животные</a>
     <a href="/insights" class="{{ 'on' if active == 'insights' }}">Анализ стада</a>
-    {% if request.session.get('role') == 'admin' %}<a href="/issues" class="{{ 'on' if active == 'issues' }}">На разбор</a>{% endif %}
+    <a href="/reminders" class="{{ 'on' if active == 'reminders' }}">Напоминания</a>
+    <a href="/audit" class="{{ 'on' if active == 'audit' }}">Журнал</a>
+    <a href="/reports" class="{{ 'on' if active == 'reports' }}">Отчёты</a>
+    {% if request.session.get('role') == 'admin' %}<a href="/issues" class="{{ 'on' if active == 'issues' }}">На разбор</a><a href="/team" class="{{ 'on' if active == 'team' }}">Сотрудники</a>{% endif %}
   </nav>
-  <a class="nav-add" href="/animals/new">+ Добавить</a>
   <form class="qs" action="/animals"><input name="q" placeholder="ИНЖ, кличка или инв. №" aria-label="Поиск"></form>
-  <button class="tbtn" id="tt" type="button">◐ Тема</button>
-  {% if request.session.get('user_id') %}<form action="/logout" method="post" class="logout"><button class="tbtn" type="submit">Выйти</button></form>{% endif %}
+  <div class="header-actions">
+    {% if request.session.get('role') in ['admin', 'manager', 'zootechnician', 'user'] %}<a class="nav-add" href="/animals/new">+ Добавить</a>{% endif %}
+    <button class="tbtn" id="tt" type="button">◐ Тема</button>
+    {% if request.session.get('user_id') %}<form action="/logout" method="post" class="logout"><button class="tbtn" type="submit">Выйти</button></form>{% endif %}
+  </div>
 </div></header>
 <main><div class="wrap">{% block content %}{% endblock %}</div></main>
 <aside class="assistant" id="assistant">

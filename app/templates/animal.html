@@ -7,13 +7,17 @@
   <div class="animal-intro"><p class="eyebrow">ПАСПОРТ ЖИВОТНОГО · №{{ a.id }}</p><h1>{{ a.name or 'Без клички' }}</h1><span class="badge {{ a.status }}">{{ STATUSES.get(a.status, a.status) }}</span>
     <p class="lead">ИНЖ <strong>{{ a.inzh or 'не указан' }}</strong>{% if current_tag(a) %}<br>Инвентарный № <strong>{{ current_tag(a) }}</strong>{% endif %}</p>
     <dl class="animal-facts"><dt>Пол</dt><dd>{{ SEX.get(a.sex, a.sex) }}</dd><dt>Порода</dt><dd>{{ a.breed or '—' }}</dd><dt>Рождение</dt><dd>{{ a.birth_date|fdate }}</dd><dt>Группа</dt><dd>{{ a.group.name if a.group else '—' }}</dd><dt>Происхождение</dt><dd>{{ ORIGIN.get(a.origin_type, a.origin_type) }}{% if a.origin_country %} · {{ a.origin_country }}{% endif %}</dd><dt>Мать</dt><dd>{{ a.dam.name or a.dam.inzh if a.dam else '—' }}</dd><dt>Отец</dt><dd>{{ a.sire.name if a.sire else '—' }}</dd></dl>
-    <form class="photo-upload" action="/animals/{{ a.id }}/photo" method="post" enctype="multipart/form-data"><label for="photo">{{ 'Заменить фотографию' if a.photo_path else 'Добавить фотографию' }}</label><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required><button class="btn" type="submit">Загрузить</button><small>JPG, PNG или WebP · до 5 МБ</small></form>
+    {% if can_upload_photo %}<form class="photo-upload" action="/animals/{{ a.id }}/photo" method="post" enctype="multipart/form-data"><label for="photo">{{ 'Заменить фотографию' if a.photo_path else 'Добавить фотографию' }}</label><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required><button class="btn" type="submit">Загрузить</button><small>JPG, PNG или WebP · до 5 МБ</small></form>{% endif %}
   </div>
 </section>
 
 {% if request.query_params.get("created") %}<div class="note ok">Животное добавлено в базу. Его история начата.</div>{% endif %}
-{% if a.needs_review %}<div class="note">Запись помечена на проверку: данные при импорте были неполными.</div>{% endif %}
+{% if incomplete %}<div class="note">История требует проверки. Причина может быть в отметке импорта, отсутствии группы или действующего инвентарного номера; у взрослой коровы также проверьте наличие записей об отёлах и контрольных дойках.</div>{% endif %}
 {% if a.note %}<div class="note">{{ a.note }}</div>{% endif %}
+
+<section class="event-tools"><div><p class="eyebrow">ДОБАВИТЬ В ИСТОРИЮ</p><div class="event-actions">
+  {% if 'insemination' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=insemination">＋ Осеменение</a>{% endif %}{% if 'calving' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=calving">＋ Отёл</a>{% endif %}{% if 'milk' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=milk">＋ Контрольная дойка</a>{% endif %}{% if 'treatment' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=treatment">＋ Лечение</a>{% endif %}{% if 'vet' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=vet">＋ Ветмероприятие / вакцинация</a>{% endif %}{% if 'movement' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=movement">＋ Перемещение</a>{% endif %}{% if 'disposal' in allowed_events %}<a href="/animals/{{ a.id }}/events/new?type=disposal">＋ Выбытие</a>{% endif %}
+</div></div><div class="passport-actions"><a class="btn" href="/animals/{{ a.id }}/print">Печать паспорта</a><a class="btn ghost" href="/animals/{{ a.id }}/qr.svg">QR-код</a></div></section>
 
 <div class="two">
   <div class="card"><h3>Основное</h3><dl>
@@ -44,17 +48,18 @@
 <ul class="tl">
   {% for e in events %}
   <li class="{{ e.tone }}"><strong>{{ e.kind }}</strong> · {{ e.date|fdate }}<br>{{ e.text }}
-    {% if e.src %}<br><span class="src">источник: {{ e.src }}</span>{% endif %}</li>
+    {% if e.src %}<br><span class="src">источник: {{ e.src }}</span>{% endif %}{% if e.event_type in allowed_events %}<br><a class="event-edit" href="/animals/{{ a.id }}/events/{{ e.event_type }}/{{ e.event_id }}/edit">Изменить запись</a>{% endif %}</li>
   {% endfor %}
 </ul>
 {% else %}<p class="muted">Событий пока нет.</p>{% endif %}
 
 {% if milk %}
+{% if lactation_summary %}<h2>Удои по лактациям</h2><div class="tw"><table><tr><th>Лактация</th><th>Контрольных измерений</th><th>Средний контрольный удой, кг</th><th>Последний удой, кг</th><th>Последнее измерение</th></tr>{% for item in lactation_summary %}<tr><td>{{ item.label }}</td><td>{{ item.tests }}</td><td>{{ '%.1f'|format(item.average) if item.average is not none else '—' }}</td><td>{{ item.latest if item.latest is not none else '—' }}</td><td>{{ item.last_date|fdate }}</td></tr>{% endfor %}</table></div><p class="muted lactation-note">Это среднее контрольных измерений, а не расчёт суммарного удоя за лактацию.</p>{% endif %}
 <h2>Контрольные дойки (последние 12)</h2>
 <div class="tw"><table>
-  <tr><th>Дата</th><th>Молоко, кг</th><th>Жир, %</th><th>Белок, %</th><th>СКК, тыс/мл</th><th>Дни в доении</th></tr>
+  <tr><th>Дата</th><th>Лактация</th><th>Молоко, кг</th><th>Жир, %</th><th>Белок, %</th><th>СКК, тыс/мл</th><th>Дни в доении</th><th></th></tr>
   {% for m in milk %}
-  <tr><td>{{ m.date|fdate }}</td><td>{{ m.milk_kg if m.milk_kg is not none else '—' }}</td><td>{{ m.fat_pct if m.fat_pct is not none else '—' }}</td><td>{{ m.protein_pct if m.protein_pct is not none else '—' }}</td><td>{{ m.scc if m.scc is not none else '—' }}</td><td>{{ m.dim if m.dim is not none else '—' }}</td></tr>
+  <tr><td>{{ m.date|fdate }}</td><td>{{ lactation_for_milk.get(m.id, '—') }}</td><td>{{ m.milk_kg if m.milk_kg is not none else '—' }}</td><td>{{ m.fat_pct if m.fat_pct is not none else '—' }}</td><td>{{ m.protein_pct if m.protein_pct is not none else '—' }}</td><td>{{ m.scc if m.scc is not none else '—' }}</td><td>{{ m.dim if m.dim is not none else '—' }}</td><td>{% if 'milk' in allowed_events %}<a href="/animals/{{ a.id }}/events/milk/{{ m.id }}/edit">Изменить</a>{% endif %}</td></tr>
   {% endfor %}
 </table></div>
 {% endif %}

@@ -1,7 +1,8 @@
 """Операции для записей, которые пользователь вводит через веб-интерфейс."""
 from datetime import date
+import math
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import models
@@ -10,6 +11,107 @@ from .normalize import norm_inzh, norm_breed
 MANUAL_SRC = "Ввод вручную"
 BREEDS = ["Голштинская", "Чёрно-пёстрая", "Помесь", "Другая"]
 ORIGINS = {"own": "Свой приплод", "import": "Импорт", "purchase": "Покупка"}
+
+EVENT_SCHEMAS = {
+    "insemination": {"title": "Осеменение", "model": models.Insemination, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("bull_id", "Бык", "bull", False),
+        ("sexed_semen", "Сексированное семя", "checkbox", False),
+        ("technician", "Техник", "text", False), ("detection", "Способ выявления охоты", "text", False),
+        ("ultrasound_date", "Дата УЗИ", "date", False),
+        ("ultrasound_result", "Результат УЗИ", "pregnancy", False),
+    ]},
+    "calving": {"title": "Отёл", "model": models.Calving, "animal_field": "dam_id", "fields": [
+        ("date", "Дата", "date", True), ("lactation_no", "Номер лактации", "int", False),
+        ("ease", "Характер отёла", "text", False), ("calf_sex", "Пол телёнка", "sex", False),
+        ("calf_weight_kg", "Вес телёнка, кг", "number", False), ("note", "Примечание", "text", False),
+    ]},
+    "milk": {"title": "Контрольная дойка", "model": models.MilkTest, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("milk_kg", "Удой, кг", "number", False),
+        ("fat_pct", "Жир, %", "number", False), ("protein_pct", "Белок, %", "number", False),
+        ("scc", "СКК, тыс./мл", "int", False), ("dim", "Дни в доении", "int", False),
+    ]},
+    "treatment": {"title": "Лечение", "model": models.Treatment, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("diagnosis", "Диагноз", "text", True),
+        ("drug", "Препарат", "text", False), ("dose", "Доза", "text", False),
+        ("route", "Способ применения", "text", False), ("course_days", "Курс, дней", "int", False),
+        ("milk_withdrawal_days", "Срок ожидания по молоку, дней", "int", False),
+        ("vet", "Ветврач", "text", False),
+    ]},
+    "vet": {"title": "Ветмероприятие / вакцинация", "model": models.VetMeasure, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("kind", "Мероприятие", "text", True),
+        ("drug_or_method", "Препарат или метод", "text", False), ("batch", "Серия", "text", False),
+        ("result", "Результат", "text", False),
+    ]},
+    "movement": {"title": "Перемещение", "model": models.Movement, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("from_group_id", "Из группы", "group", False),
+        ("to_group_id", "В группу", "group", True), ("reason", "Причина", "text", False),
+    ]},
+    "disposal": {"title": "Выбытие", "model": models.Disposal, "animal_field": "animal_id", "fields": [
+        ("date", "Дата", "date", True), ("kind", "Вид выбытия", "disposal_kind", True),
+        ("reason", "Причина", "text", False), ("live_weight_kg", "Живой вес, кг", "number", False),
+        ("act_no", "Номер акта", "text", False),
+    ]},
+}
+
+
+def parse_event_values(event_type: str, values: dict, *, groups: set[int], bulls: set[int]):
+    """Validate typed form fields for an animal event; returns (fields, errors)."""
+    schema = EVENT_SCHEMAS[event_type]
+    parsed, errors = {}, {}
+    for name, label, kind, required in schema["fields"]:
+        raw = str(values.get(name, "")).strip()
+        if kind == "checkbox":
+            parsed[name] = raw.lower() in {"1", "true", "on", "yes"}
+            continue
+        if not raw:
+            if required:
+                errors[name] = "Это поле обязательно."
+            else:
+                parsed[name] = None
+            continue
+        try:
+            if kind == "date":
+                value = date.fromisoformat(raw)
+                if value > date.today():
+                    raise ValueError
+            elif kind == "int":
+                value = int(raw)
+                if value < 0 or value > 2_147_483_647:
+                    raise ValueError
+            elif kind == "number":
+                value = float(raw.replace(",", "."))
+                if value < 0 or not math.isfinite(value):
+                    raise ValueError
+            elif kind == "group":
+                value = int(raw)
+                if value not in groups:
+                    raise ValueError
+            elif kind == "bull":
+                value = int(raw)
+                if value not in bulls:
+                    raise ValueError
+            elif kind == "pregnancy":
+                if raw not in {"pregnant", "open"}:
+                    raise ValueError
+                value = raw
+            elif kind == "sex":
+                if raw not in {"F", "M"}:
+                    raise ValueError
+                value = raw
+            elif kind == "disposal_kind":
+                if raw not in {"sold", "left", "culled", "died"}:
+                    raise ValueError
+                value = raw
+            else:
+                value = raw
+                column = schema["model"].__table__.columns[name]
+                max_length = getattr(column.type, "length", None) or 1000
+                if len(value) > max_length:
+                    raise ValueError
+            parsed[name] = value
+        except (ValueError, OverflowError):
+            errors[name] = "Проверьте значение поля."
+    return parsed, errors
 
 
 class ValidationError(Exception):

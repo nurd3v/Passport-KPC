@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Отчёты · KPC{% endblock %}
+{% block content %}<section class="hero"><p class="eyebrow">ДАННЫЕ ХОЗЯЙСТВА</p><h1>Отчёты и экспорт</h1><p class="lead">Сводка по доступным вам животным и событиям. Выгрузка содержит отдельный лист для каждого раздела и открывается в Excel.</p></section>
+<div class="grid report-grid">{% for name, count in counts.items() %}<div class="card"><div class="num">{{ count }}</div><p>{{ name }}</p></div>{% endfor %}</div>
+<div class="report-download"><div><h2>Экспорт книги Excel</h2><p class="muted">Животные, осеменения, отёлы, контрольные дойки, лечение, ветмероприятия, перемещения и выбытия.</p></div><a class="btn" href="/reports/export.xlsx">Скачать .xlsx</a></div>
+<div class="note">Выгрузка формируется только из записей, доступных текущему аккаунту.</div>{% endblock %}

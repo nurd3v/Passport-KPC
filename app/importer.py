@@ -81,11 +81,17 @@ class Importer:
     # ---- запуск -----------------------------------------------------------
     def run(self) -> dict:
         self.sheets = pd.read_excel(self.path, sheet_name=None, dtype=object)
-        manual = self.s.scalar(select(func.count()).select_from(m.Animal).where(m.Animal.owner_id.is_not(None)))
+        manual = self.s.scalar(select(func.count()).select_from(m.Animal).where(m.Animal.owner_id.is_not(None))) or 0
+        manual += self.s.scalar(select(func.count()).select_from(m.Animal).where(m.Animal.share_token.is_not(None))) or 0
+        manual += self.s.scalar(select(func.count()).select_from(m.AuditLog)) or 0
+        for event_model in (m.Insemination, m.Calving, m.MilkTest, m.Treatment,
+                            m.VetMeasure, m.Movement, m.Disposal):
+            manual += self.s.scalar(select(func.count()).select_from(event_model)
+                                    .where(event_model.src.like("web:user:%"))) or 0
         if manual and not self.force:
             raise RuntimeError(
-                f"В базе есть животные пользователей ({manual} шт.). Повторный импорт пересоздаёт все данные "
-                f"и удалит их. Если вы намеренно хотите очистить пользовательские записи, запустите с ключом --force")
+                f"В базе есть пользовательские записи, изменения или QR-ссылки ({manual} шт.). Повторный импорт "
+                f"пересоздаёт данные и удалит их. Если вы намеренно хотите очистить эти данные, запустите с ключом --force")
         self.reset()
         self.load_reference()
         self.load_registry()

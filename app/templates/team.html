@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Сотрудники · Compas{% endblock %}
+{% block content %}
+<section class="hero"><p class="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</p><h1>Сотрудники комплекса</h1><p class="lead">Создавайте учётные записи и назначайте роли. Сотрудники видят общий реестр животных, а события и отчёты доступны по их рабочей роли; изменять можно только записи своей службы.</p></section>
+{% if created %}<div class="note ok">Учётная запись сотрудника создана.</div>{% endif %}
+{% if error %}<div class="note bad">{{ error }}</div>{% endif %}
+<section class="card team-create"><h2>Добавить сотрудника</h2><form class="formcard" method="post" action="/team/create"><div class="fgrid">
+<div class="fld"><label for="full_name">Имя сотрудника</label><input id="full_name" name="full_name" maxlength="80" required></div>
+<div class="fld"><label for="login">Логин</label><input id="login" name="login" minlength="3" maxlength="40" pattern="[a-zA-Z0-9_.-]+" required></div>
+<div class="fld"><label for="role">Роль</label><select id="role" name="role" required>{% for key, label in roles.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+<div class="fld"><label for="password">Временный пароль</label><input id="password" name="password" type="password" minlength="10" maxlength="256" autocomplete="new-password" required></div>
+</div><button class="btn" type="submit">Создать аккаунт</button><p class="muted">Передайте сотруднику логин и временный пароль безопасным способом.</p></form></section>
+<h2>Назначенные аккаунты</h2><div class="tw"><table><tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th></th></tr>
+{% for user in users %}<tr><td>{{ user.full_name }}</td><td>{{ user.login }}</td><td>{% if user.role == 'admin' %}Администратор{% else %}<form class="role-form" method="post" action="/team/{{ user.id }}/role"><select name="role" aria-label="Роль {{ user.full_name }}">{% for key, label in assignable_roles.items() %}<option value="{{ key }}" {{ 'selected' if user.role == key }}>{{ label }}</option>{% endfor %}</select><button class="btn ghost" type="submit">Сохранить</button></form>{% endif %}</td><td>{% if user.role == 'admin' %}<span class="muted">Полный доступ</span>{% endif %}</td></tr>{% endfor %}
+</table></div>
+<div class="note team-permissions"><strong>Права ролей</strong><ul><li><b>Зоотехник:</b> паспорта, осеменения, отёлы, контрольные дойки, перемещения и выбытие.</li><li><b>Ветврач:</b> лечение и вакцинации/ветмероприятия.</li><li><b>Оператор:</b> контрольные дойки и перемещения.</li><li><b>Руководитель:</b> просмотр и изменение всех разделов стада.</li></ul></div>
+{% endblock %}

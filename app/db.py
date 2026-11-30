@@ -35,6 +35,9 @@ def ensure_animal_schema():
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_animals_owner_id ON animals(owner_id)"))
         if "photo_path" not in cols:
             conn.execute(text("ALTER TABLE animals ADD COLUMN photo_path VARCHAR(255)"))
+        if "share_token" not in cols:
+            conn.execute(text("ALTER TABLE animals ADD COLUMN share_token VARCHAR(64)"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_animals_share_token ON animals(share_token)"))
 
 
 def get_session():

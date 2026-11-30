@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ schema.title }} · {{ animal.name or animal.inzh }}{% endblock %}
+{% block content %}
+<p class="muted"><a href="/animals/{{ animal.id }}">← К паспорту {{ animal.name or animal.inzh }}</a></p>
+<h1>{{ 'Изменить запись' if record else 'Добавить запись' }}</h1>
+<p class="lead">{{ schema.title }} · {{ animal.name or animal.inzh }}</p>
+{% if errors %}<div class="note bad"><strong>Проверьте поля:</strong><ul>{% for error in errors.values() %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+<form class="formcard event-form" method="post" action="{{ '/animals/' ~ animal.id ~ '/events/' ~ event_type ~ '/' ~ record.id ~ '/edit' if record else '/animals/' ~ animal.id ~ '/events/new?type=' ~ event_type }}">
+  <div class="fgrid">
+  {% for name, label, kind, required in schema.fields %}
+    <div class="fld {{ 'bad' if errors.get(name) }}">
+      {% if kind != 'checkbox' %}<label for="{{ name }}">{{ label }}{% if required %}<span class="req">*</span>{% endif %}</label>{% endif %}
+      {% if kind == 'group' %}<select id="{{ name }}" name="{{ name }}" {{ 'required' if required }}><option value="">Выберите группу</option>{% for g in groups %}<option value="{{ g.id }}" {{ 'selected' if values.get(name)|string == g.id|string }}>{{ g.name }}</option>{% endfor %}</select>
+      {% elif kind == 'bull' %}<select id="{{ name }}" name="{{ name }}"><option value="">Не указан</option>{% for b in bulls %}<option value="{{ b.id }}" {{ 'selected' if values.get(name)|string == b.id|string }}>{{ b.name }} ({{ b.code }})</option>{% endfor %}</select>
+      {% elif kind == 'pregnancy' %}<select id="{{ name }}" name="{{ name }}"><option value="">Нет результата</option><option value="pregnant" {{ 'selected' if values.get(name) == 'pregnant' }}>Стельна</option><option value="open" {{ 'selected' if values.get(name) == 'open' }}>Не стельна</option></select>
+      {% elif kind == 'sex' %}<select id="{{ name }}" name="{{ name }}"><option value="">Не указан</option><option value="F" {{ 'selected' if values.get(name) == 'F' }}>Самка</option><option value="M" {{ 'selected' if values.get(name) == 'M' }}>Самец</option></select>
+      {% elif kind == 'disposal_kind' %}<select id="{{ name }}" name="{{ name }}" required><option value="">Выберите</option><option value="sold" {{ 'selected' if values.get(name) == 'sold' }}>Продано</option><option value="left" {{ 'selected' if values.get(name) == 'left' }}>Выбыло</option><option value="culled" {{ 'selected' if values.get(name) == 'culled' }}>Выбраковка</option><option value="died" {{ 'selected' if values.get(name) == 'died' }}>Пало</option></select>
+      {% elif kind == 'checkbox' %}<label class="check-field"><input id="{{ name }}" name="{{ name }}" type="checkbox" value="true" {{ 'checked' if values.get(name) in [true, 'true', 'on', '1'] }}>{{ label }}</label>
+      {% elif name == 'note' %}<textarea id="{{ name }}" name="{{ name }}">{{ values.get(name, '') }}</textarea>
+      {% elif kind == 'date' %}<input id="{{ name }}" name="{{ name }}" type="date" value="{{ values.get(name, '') }}" max="{{ today }}" {{ 'required' if required }}>
+      {% elif kind == 'int' or kind == 'number' %}<input id="{{ name }}" name="{{ name }}" type="number" min="0" step="{{ '1' if kind == 'int' else '0.1' }}" value="{{ values.get(name, '') }}" {{ 'required' if required }}>
+      {% else %}<input id="{{ name }}" name="{{ name }}" value="{{ values.get(name, '') }}" {{ 'required' if required }}>
+      {% endif %}
+      {% if errors.get(name) %}<small class="err">{{ errors[name] }}</small>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <div class="actions"><button class="btn" type="submit">{{ 'Сохранить изменения' if record else 'Добавить в историю' }}</button><a class="btn ghost" href="/animals/{{ animal.id }}">Отмена</a></div>
+</form>
+{% if record %}<form class="event-delete" method="post" action="/animals/{{ animal.id }}/events/{{ event_type }}/{{ record.id }}/delete" onsubmit="return confirm('Удалить эту запись? Действие попадёт в журнал изменений.');"><button class="btn danger" type="submit">Удалить запись</button></form>{% endif %}
+{% endblock %}
