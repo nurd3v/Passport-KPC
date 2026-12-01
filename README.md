@@ -52,7 +52,7 @@ python -m app.bootstrap_admin
 Запустите команду отдельно для каждого сотрудника:
 
 ```powershell
-python -m app.create_staff
+python -m app.create_staff  # ну или же можно создать роли в самом сайте. Сотрудники → Добавить сотрудника 
 ```
 
 Программа спросит номер роли, логин, имя и пароль. Пароль вводится скрыто, его нужно подтвердить.
@@ -69,6 +69,11 @@ python -m app.create_staff
 ## 6. Запустить сайт
 
 ```powershell
+<<<<<<< HEAD
+=======
+$env:SECRET_KEY = [guid]::NewGuid().ToString() + [guid]::NewGuid().ToString() # не обязательно для одноразового захода
+$env:SECRET_KEY  # не обязательно для одноразового захода
+>>>>>>> 7574e9c6ebc92e44502ea64935156154890cb9a4
 python -m uvicorn app.main:app --reload
 ```
 
